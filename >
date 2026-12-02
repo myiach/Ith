@@ -18,85 +18,14 @@ local success, err = pcall(function()
 		ShowCustomCursor = true,
 	})
 
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local UIS = game:GetService("UserInputService")
-	local ProximityPromptService = game:GetService("ProximityPromptService")
-	local Lighting = game:GetService("Lighting")
-	local Teams = game:GetService("Teams")
-	local lp = Players.LocalPlayer
-	local camera = workspace.CurrentCamera
-
-	local uiCornerRatio = 0.02
-	local uiScalePct = 100
-	local managedCorners = {}
-	local managedScales = {}
-
-	local function applyUiCornerToTarget(obj)
-		if not obj or not obj:IsA("GuiObject") then
-			return
-		end
-		if obj.AbsoluteSize.X < 60 or obj.AbsoluteSize.Y < 40 then
-			return
-		end
-		local corner = obj:FindFirstChildOfClass("UICorner")
-		if not corner then
-			corner = Instance.new("UICorner")
-			corner.Parent = obj
-		end
-		corner.CornerRadius = UDim.new(uiCornerRatio, 0)
-		managedCorners[corner] = true
-	end
-
-	local function refreshLibraryCorners()
-		for corner in pairs(managedCorners) do
-			if corner and corner.Parent then
-				corner.CornerRadius = UDim.new(uiCornerRatio, 0)
-			else
-				managedCorners[corner] = nil
-			end
-		end
-		local targetRoot = gethui()
-		for _, desc in ipairs(targetRoot:GetDescendants()) do
-			if desc:IsA("Frame") or desc:IsA("ScrollingFrame") then
-				local nameLower = desc.Name:lower()
-				if nameLower:find("main") or nameLower:find("window") or nameLower:find("container") or nameLower:find("group") or nameLower:find("tab") then
-					applyUiCornerToTarget(desc)
+	task.delay(0.25, function()
+		pcall(function()
+			for _, obj in ipairs(gethui():GetDescendants()) do
+				if obj:IsA("UICorner") then
+					obj.CornerRadius = UDim.new(0, 0)
 				end
 			end
-		end
-	end
-
-	local function refreshLibraryScale()
-		local scaleVal = math.clamp(tonumber(uiScalePct) or 100, 25, 125) / 100
-		for sc in pairs(managedScales) do
-			if sc and sc.Parent then
-				sc.Scale = scaleVal
-			else
-				managedScales[sc] = nil
-			end
-		end
-		local targetRoot = gethui()
-		for _, gui in ipairs(targetRoot:GetChildren()) do
-			if gui:IsA("ScreenGui") and gui.Name ~= "XntCrosshairGui" then
-				for _, child in ipairs(gui:GetChildren()) do
-					if child:IsA("GuiObject") and child.AbsoluteSize.X > 150 then
-						local sc = child:FindFirstChildOfClass("UIScale")
-						if not sc then
-							sc = Instance.new("UIScale")
-							sc.Parent = child
-						end
-						sc.Scale = scaleVal
-						managedScales[sc] = true
-					end
-				end
-			end
-		end
-	end
-
-	task.delay(0.3, function()
-		pcall(refreshLibraryCorners)
-		pcall(refreshLibraryScale)
+		end)
 	end)
 
 	local Tabs = {
@@ -106,6 +35,15 @@ local success, err = pcall(function()
 		Misc = Window:AddTab("Misc", "layers"),
 		["UI Settings"] = Window:AddTab("UI Settings", "settings"),
 	}
+
+	local Players = game:GetService("Players")
+	local RunService = game:GetService("RunService")
+	local UIS = game:GetService("UserInputService")
+	local ProximityPromptService = game:GetService("ProximityPromptService")
+	local Lighting = game:GetService("Lighting")
+	local Teams = game:GetService("Teams")
+	local lp = Players.LocalPlayer
+	local camera = workspace.CurrentCamera
 
 	local startClock = os.clock()
 	local function formatElapsed(sec)
@@ -164,43 +102,6 @@ local success, err = pcall(function()
 	local FixLagGroup = Tabs.Misc:AddRightGroupbox("Fix Lag / Performance")
 
 	local SysGroup = Tabs["UI Settings"]:AddLeftGroupbox("System Controls")
-	local UiStyleGroup = Tabs["UI Settings"]:AddRightGroupbox("UI Corner & Size")
-
-	UiStyleGroup:AddSlider("LibraryCornerRatio", {
-		Text = "Corner Ratio (%)",
-		Default = 2,
-		Min = 0,
-		Max = 25,
-		Rounding = 0,
-		Callback = function(v)
-			uiCornerRatio = math.clamp(v / 100, 0, 0.25)
-			pcall(refreshLibraryCorners)
-		end,
-	})
-	UiStyleGroup:AddDropdown("LibrarySizePreset", {
-		Values = { "25", "50", "75", "100", "125" },
-		Default = 4,
-		Multi = false,
-		Text = "Size %",
-		Callback = function(v)
-			uiScalePct = math.clamp(tonumber(v) or 100, 25, 125)
-			pcall(refreshLibraryScale)
-		end,
-	})
-	UiStyleGroup:AddInput("CustomLibrarySizePct", {
-		Default = "100",
-		Finished = false,
-		ClearTextOnFocus = false,
-		Text = "Custom Size % (25-125)",
-		Placeholder = "25 - 125",
-		Callback = function(v)
-			local num = tonumber(v:match("%d+"))
-			if num then
-				uiScalePct = math.clamp(num, 25, 125)
-				pcall(refreshLibraryScale)
-			end
-		end,
-	})
 
 	local stored_teams = { "None" }
 	for _, team in pairs(Teams:GetTeams()) do
@@ -523,9 +424,7 @@ local success, err = pcall(function()
 		Func = function()
 			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
 				savedTeleportCFrame = lp.Character.HumanoidRootPart.CFrame
-				Library:Notify({ Title = "X-nT", Description = "Đã lưu vị trí!", Time = 3 })
-			else
-				Library:Notify({ Title = "X-nT", Description = "Không tìm thấy nhân vật!", Time = 3 })
+				pcall(function() Library:Notify({ Title = "X-nT", Description = "Đã lưu vị trí!", Time = 3 }) end)
 			end
 		end,
 	})
@@ -534,8 +433,6 @@ local success, err = pcall(function()
 		Func = function()
 			if savedTeleportCFrame and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
 				lp.Character.HumanoidRootPart.CFrame = savedTeleportCFrame
-			else
-				Library:Notify({ Title = "X-nT", Description = "Chưa có vị trí lưu!", Time = 3 })
 			end
 		end,
 	})
@@ -623,10 +520,12 @@ local success, err = pcall(function()
 		Text = "Làm mới danh sách",
 		Func = function()
 			local updatedList = getPlayerNames()
-			Options.OrbitTarget:SetValues(updatedList)
-			if updatedList[1] then
-				Options.OrbitTarget:SetValue(updatedList[1])
-			end
+			pcall(function()
+				Options.OrbitTarget:SetValues(updatedList)
+				if updatedList[1] then
+					Options.OrbitTarget:SetValue(updatedList[1])
+				end
+			end)
 		end,
 	})
 	OrbitGroup:AddDropdown("OrbitMode", { Values = { "Normal", "Trên đầu", "Dưới chân", "Sau lưng" }, Default = 1, Multi = false, Text = "Chế độ Orbit", Callback = function(value) OrbitMode = value end })
@@ -692,9 +591,11 @@ local success, err = pcall(function()
 			end
 		end,
 	})
-	SysGroup:AddLabel("Menu bind", false):AddKeyPicker("MenuKeybind", { Default = "Insert", NoUI = true, Text = "Menu keybind" })
-	Library.ToggleKeybind = Options.MenuKeybind
-	SysGroup:AddButton({ Text = "Unload", Func = function() Library:Unload() end })	local crossGui = Instance.new("ScreenGui")
+	pcall(function()
+		SysGroup:AddLabel("Menu bind", false):AddKeyPicker("MenuKeybind", { Default = "Insert", NoUI = true, Text = "Menu keybind" })
+		Library.ToggleKeybind = Options.MenuKeybind
+	end)
+	SysGroup:AddButton({ Text = "Unload", Func = function() pcall(function() Library:Unload() end) end })	local crossGui = Instance.new("ScreenGui")
 	crossGui.Name, crossGui.ResetOnSpawn, crossGui.Parent = "XntCrosshairGui", false, gethui()
 	local crossImg = Instance.new("ImageLabel")
 	crossImg.BackgroundTransparency, crossImg.AnchorPoint, crossImg.Size, crossImg.Parent =
@@ -1392,12 +1293,6 @@ local success, err = pcall(function()
 		if crossGui then
 			pcall(function() crossGui:Destroy() end)
 		end
-		for corner in pairs(managedCorners) do
-			pcall(function() corner:Destroy() end)
-		end
-		for sc in pairs(managedScales) do
-			pcall(function() sc:Destroy() end)
-		end
 		for plr in pairs(espCache) do
 			removeESP(plr)
 		end
@@ -1406,15 +1301,17 @@ local success, err = pcall(function()
 		end
 	end)
 
-	ThemeManager:SetLibrary(Library)
-	SaveManager:SetLibrary(Library)
-	SaveManager:IgnoreThemeSettings()
-	SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
-	ThemeManager:SetFolder("XntHub_Obsidian")
-	SaveManager:SetFolder("XntHub_Obsidian/specific-game")
-	SaveManager:BuildConfigSection(Tabs["UI Settings"])
-	ThemeManager:ApplyToTab(Tabs["UI Settings"])
-	SaveManager:LoadAutoloadConfig()
+	pcall(function()
+		ThemeManager:SetLibrary(Library)
+		SaveManager:SetLibrary(Library)
+		SaveManager:IgnoreThemeSettings()
+		SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+		ThemeManager:SetFolder("XntHub_Obsidian")
+		SaveManager:SetFolder("XntHub_Obsidian/specific-game")
+		SaveManager:BuildConfigSection(Tabs["UI Settings"])
+		ThemeManager:ApplyToTab(Tabs["UI Settings"])
+		SaveManager:LoadAutoloadConfig()
+	end)
 end)
 
 if not success then
