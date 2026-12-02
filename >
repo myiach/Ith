@@ -15,20 +15,17 @@ local success, err = pcall(function()
 	})
 
 	local Tabs = {
-		Info = Window:AddTab("Info", "info"),
 		Main = Window:AddTab("Main", "sword"),
 		ESP = Window:AddTab("ESP", "eye"),
 		Teleport = Window:AddTab("Teleport", "map-pin"),
 		Float = Window:AddTab("Float", "cloud"),
 		Misc = Window:AddTab("Misc", "layers"),
+		Info = Window:AddTab("Info", "info"),
 		["UI Settings"] = Window:AddTab("UI Settings", "settings")
 	}
 
-	local PlayerInfoGroup = Tabs.Info:AddGroupbox({ Side = "Left", Name = "Player & Avatar", IconName = "user" })
-	local ScriptInfoGroup = Tabs.Info:AddGroupbox({ Side = "Right", Name = "Script Info", IconName = "cpu" })
-	local StatusInfoGroup = Tabs.Info:AddGroupbox({ Side = "Right", Name = "Live Status", IconName = "activity" })
-
-	local HitboxGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Hitbox (Body & Head)", IconName = "box" })
+	local BodyHitboxGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Body Hitbox", IconName = "box" })
+	local HeadHitboxGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Head Hitbox", IconName = "scan" })
 	local PlayerGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Local Player", IconName = "user" })
 	local AimGroup = Tabs.Main:AddGroupbox({ Side = "Right", Name = "Aimbot", IconName = "crosshair" })
 
@@ -39,12 +36,15 @@ local success, err = pcall(function()
 	local MultiTpGroup = Tabs.Teleport:AddGroupbox({ Side = "Right", Name = "Saved Positions (Multi)", IconName = "bookmark" })
 
 	local PartFloatGroup = Tabs.Float:AddGroupbox({ Side = "Left", Name = "Float Part", IconName = "cloud" })
-	local YLockFloatGroup = Tabs.Float:AddGroupbox({ Side = "Right", Name = "Y-Circle Float", IconName = "circle" })
+	local YLockFloatGroup = Tabs.Float:AddGroupbox({ Side = "Right", Name = "Y-Coordinate Lock", IconName = "arrow-up-down" })
 
 	local HubGroup = Tabs.Misc:AddGroupbox({ Side = "Left", Name = "Scripts Hub", IconName = "terminal" })
 	local OrbitGroup = Tabs.Misc:AddGroupbox({ Side = "Left", Name = "Orbit & Frame Spin", IconName = "orbit" })
 	local ToolGroup = Tabs.Misc:AddGroupbox({ Side = "Right", Name = "Tool", IconName = "wrench" })
 	local FixLagGroup = Tabs.Misc:AddGroupbox({ Side = "Right", Name = "Fix Lag / Performance", IconName = "zap" })
+
+	local PlayerInfoGroup = Tabs.Info:AddGroupbox({ Side = "Left", Name = "Player Info", IconName = "user" })
+	local ScriptInfoGroup = Tabs.Info:AddGroupbox({ Side = "Right", Name = "Script & Status", IconName = "cpu" })
 
 	local SysGroup = Tabs["UI Settings"]:AddGroupbox({ Side = "Left", Name = "System Controls", IconName = "cpu" })
 
@@ -73,8 +73,7 @@ local success, err = pcall(function()
 	local headHitboxEnabled, headHitSize, headHitTrans = false, 5, 0.5
 	local hitTeam, ignoreHitboxTeam = false, "None"
 	local originalHitbox = {}
-	local excludedAimPlayers = {}
-	local excludedHitboxPlayers = {}
+	local excludedPlayers = {}
 
 	local espCache = {}
 	local espBox, espWall, espTeam, espTeamColor, espHP, espName, espDist, espTool, espSkel, espBar, espTracer =
@@ -85,7 +84,6 @@ local success, err = pcall(function()
 	local healthbarThickness = 3
 
 	local showView, tpWalk, tpSpeed, infJump, noclip = false, false, 0.15, false, false
-	local promptHoldDuration = 0
 	local defaultPhysics = { WalkSpeed = 16, JumpPower = 50, Gravity = workspace.Gravity }
 
 	local aimbotEnabled, aimWall, aimTeam, aimDie, aimShowPOV, aimSmooth, aimFOVSize, aimPart =
@@ -112,9 +110,7 @@ local success, err = pcall(function()
 
 	local savedFloatCFrame, floatPart, floatSizeValue, floatTransValue, floatColorValue =
 		nil, nil, 15, 0.5, Color3.fromRGB(0, 255, 255)
-	local floatRainbow = false
-	local yLockEnabled, lockedYValue, yCirclePart = false, nil, nil
-	local yCircleTransValue, yCircleColorValue, yCircleRainbow = 0.6, Color3.fromRGB(0, 220, 255), false
+	local yLockEnabled, lockedYValue, yLockPart = false, nil, nil
 
 	local OrbitEnabled, TargetPlayerName, OrbitMode, OrbitDistance, OrbitSpeed, currentAngle =
 		false, "", "Normal", 5, 2, 0
@@ -199,7 +195,7 @@ local success, err = pcall(function()
 		end
 		return names
 	end
-	HitboxGroup:AddToggle("EnableBodyHitbox", {
+	BodyHitboxGroup:AddToggle("EnableBodyHitbox", {
 		Text = "Enable Body Hitbox",
 		Default = false,
 		Callback = function(state)
@@ -207,15 +203,15 @@ local success, err = pcall(function()
 			if not state then restoreAllHitboxes() end
 		end
 	})
-	HitboxGroup:AddSlider("BodyHitboxSize", {
+	BodyHitboxGroup:AddSlider("BodyHitboxSize", {
 		Text = "Body Size",
 		Default = 5,
 		Min = 1,
-		Max = 100,
+		Max = 1367,
 		Rounding = 0,
 		Callback = function(value) bodyHitSize = value end
 	})
-	HitboxGroup:AddSlider("BodyHitboxTransparency", {
+	BodyHitboxGroup:AddSlider("BodyHitboxTransparency", {
 		Text = "Body Transparency",
 		Default = 50,
 		Min = 0,
@@ -223,7 +219,8 @@ local success, err = pcall(function()
 		Rounding = 0,
 		Callback = function(value) bodyHitTrans = value / 100 end
 	})
-	HitboxGroup:AddToggle("EnableHeadHitbox", {
+
+	HeadHitboxGroup:AddToggle("EnableHeadHitbox", {
 		Text = "Enable Head Hitbox",
 		Default = false,
 		Callback = function(state)
@@ -231,15 +228,15 @@ local success, err = pcall(function()
 			if not state then restoreAllHitboxes() end
 		end
 	})
-	HitboxGroup:AddSlider("HeadHitboxSize", {
+	HeadHitboxGroup:AddSlider("HeadHitboxSize", {
 		Text = "Head Size",
 		Default = 5,
 		Min = 1,
-		Max = 15,
+		Max = 1367,
 		Rounding = 0,
 		Callback = function(value) headHitSize = value end
 	})
-	HitboxGroup:AddSlider("HeadHitboxTransparency", {
+	HeadHitboxGroup:AddSlider("HeadHitboxTransparency", {
 		Text = "Head Transparency",
 		Default = 50,
 		Min = 0,
@@ -247,70 +244,13 @@ local success, err = pcall(function()
 		Rounding = 0,
 		Callback = function(value) headHitTrans = value / 100 end
 	})
-	HitboxGroup:AddToggle("HitboxTeamcheck", {
-		Text = "Hitbox Teamcheck",
-		Default = false,
-		Callback = function(state) hitTeam = state end
-	})
-	HitboxGroup:AddDropdown("HitboxIgnoreTeam", {
-		Values = stored_teams,
-		Default = 1,
-		Multi = false,
-		Text = "Hitbox Ignore Team",
-		Callback = function(value) ignoreHitboxTeam = value end
-	})
-	HitboxGroup:AddDropdown("IgnoreHitboxPlayers", {
-		Values = getOtherPlayerNames(),
-		Default = {},
-		Multi = true,
-		Searchable = true,
-		Text = "Không Hitbox Người",
-		Callback = function(selectedMap)
-			table.clear(excludedHitboxPlayers)
-			if type(selectedMap) == "table" then
-				for k, v in pairs(selectedMap) do
-					if type(k) == "string" and v == true then
-						excludedHitboxPlayers[k] = true
-					elseif type(v) == "string" then
-						excludedHitboxPlayers[v] = true
-					end
-				end
-			end
-		end
-	})
 
 	PlayerGroup:AddToggle("TPWalk", { Text = "TP Walk", Default = false, Callback = function(state) tpWalk = state end })
-	PlayerGroup:AddSlider("TPWalkSpeed", { Text = "TP Walk Speed", Default = 0.15, Min = 0.01, Max = 20, Rounding = 2, Callback = function(value) tpSpeed = value end })
-	PlayerGroup:AddInput("CustomTPWalkInput", {
-		Default = "0.15",
-		Numeric = true,
-		Finished = true,
-		Text = "Custom TP Walk (Max 67)",
-		Placeholder = "0.01 - 67",
-		Callback = function(val)
-			local num = tonumber(val)
-			if num then
-				tpSpeed = math.clamp(num, 0.01, 67)
-			end
-		end
-	})
+	PlayerGroup:AddSlider("TPWalkSpeed", { Text = "TP Walk Speed", Default = 0.15, Min = 0.01, Max = 136, Rounding = 2, Callback = function(value) tpSpeed = value end })
 	PlayerGroup:AddToggle("InfiniteJump", { Text = "Infinite Jump", Default = false, Callback = function(state) infJump = state end })
 	PlayerGroup:AddToggle("Noclip", { Text = "Noclip", Default = false, Callback = function(state) noclip = state end })
 	PlayerGroup:AddToggle("InfiniteZoom", { Text = "Infinite Zoom", Default = false, Callback = function(state) lp.CameraMaxZoomDistance = state and math.huge or 128 end })
 	PlayerGroup:AddToggle("InstantInteract", { Text = "Instant Interact", Default = true, Callback = function(state) instant = state end })
-	PlayerGroup:AddInput("PromptHoldTimeInput", {
-		Default = "0",
-		Numeric = true,
-		Finished = true,
-		Text = "Prompt Hold Time (s)",
-		Placeholder = "0 = instant",
-		Callback = function(val)
-			local num = tonumber(val)
-			if num then
-				promptHoldDuration = math.max(num, 0)
-			end
-		end
-	})
 	PlayerGroup:AddToggle("ApplyCustomPhysics", {
 		Text = "Apply Custom Physics",
 		Default = false,
@@ -332,54 +272,36 @@ local success, err = pcall(function()
 	PlayerGroup:AddSlider("CustomWalkSpeed", { Text = "Custom WalkSpeed", Default = 16, Min = 16, Max = 500, Rounding = 0, Callback = function(value) wsInputVal = value end })
 	PlayerGroup:AddSlider("CustomJumpPower", { Text = "Custom JumpPower", Default = 50, Min = 50, Max = 500, Rounding = 0, Callback = function(value) jpInputVal = value end })
 	PlayerGroup:AddSlider("CustomGravity", { Text = "Custom Gravity", Default = 196, Min = 0, Max = 500, Rounding = 0, Callback = function(value) gravInputVal = value end })
-	PlayerGroup:AddButton({
-		Text = "Reset WS / JP / Grav",
-		Func = function()
-			wsInputVal = defaultPhysics.WalkSpeed
-			jpInputVal = defaultPhysics.JumpPower
-			gravInputVal = 196.2
-			workspace.Gravity = gravInputVal
-			if lp.Character and lp.Character:FindFirstChildOfClass("Humanoid") then
-				local hum = lp.Character:FindFirstChildOfClass("Humanoid")
-				hum.WalkSpeed = wsInputVal
-				hum.JumpPower = jpInputVal
-			end
-			Library:Notify({ Title = "X-nT", Description = "Đã reset WalkSpeed, JumpPower và Gravity!", Time = 2.5 })
-		end
-	})
 
 	AimGroup:AddToggle("EnableAimbot", { Text = "Enable Aimbot", Default = false, Callback = function(state) aimbotEnabled = state end })
 	AimGroup:AddToggle("AimWallcheck", { Text = "Wallcheck", Default = false, Callback = function(state) aimWall = state end })
 	AimGroup:AddToggle("AimTeamcheck", { Text = "Teamcheck", Default = false, Callback = function(state) aimTeam = state end })
 	AimGroup:AddDropdown("AimIgnoreTeam", { Values = stored_teams, Default = 1, Multi = false, Text = "Ignore Team", Callback = function(value) ignoreAimbotTeam = value end })
-	AimGroup:AddDropdown("IgnoreAimPlayers", {
+	AimGroup:AddDropdown("IgnoreAimHitboxPlayers", {
 		Values = getOtherPlayerNames(),
 		Default = {},
 		Multi = true,
 		Searchable = true,
-		Text = "Không Aim Người",
+		Text = "Không Hitbox / Aim Người",
 		Callback = function(selectedMap)
-			table.clear(excludedAimPlayers)
+			table.clear(excludedPlayers)
 			if type(selectedMap) == "table" then
 				for k, v in pairs(selectedMap) do
 					if type(k) == "string" and v == true then
-						excludedAimPlayers[k] = true
+						excludedPlayers[k] = true
 					elseif type(v) == "string" then
-						excludedAimPlayers[v] = true
+						excludedPlayers[v] = true
 					end
 				end
 			end
 		end
 	})
 	AimGroup:AddButton({
-		Text = "Refresh Player Lists",
+		Text = "Refresh Ignored Players",
 		Func = function()
 			local names = getOtherPlayerNames()
-			if Options.IgnoreAimPlayers and Options.IgnoreAimPlayers.SetValues then
-				Options.IgnoreAimPlayers:SetValues(names)
-			end
-			if Options.IgnoreHitboxPlayers and Options.IgnoreHitboxPlayers.SetValues then
-				Options.IgnoreHitboxPlayers:SetValues(names)
+			if Options.IgnoreAimHitboxPlayers and Options.IgnoreAimHitboxPlayers.SetValues then
+				Options.IgnoreAimHitboxPlayers:SetValues(names)
 			end
 		end
 	})
@@ -399,6 +321,13 @@ local success, err = pcall(function()
 	EspMainGroup:AddToggle("ESPBar", { Text = "ESP Healthbar", Default = false, Callback = function(state) espBar = state end }):AddColorPicker("HealthbarColor", { Default = espColors.Healthbar, Title = "Healthbar Color", Callback = function(color) espColors.Healthbar = color end })
 	EspMainGroup:AddToggle("ESPDist", { Text = "ESP Distance", Default = false, Callback = function(state) espDist = state end }):AddColorPicker("DistanceColor", { Default = espColors.Distance, Title = "Distance Color", Callback = function(color) espColors.Distance = color end })
 	EspMainGroup:AddToggle("ESPTool", { Text = "ESP Tool", Default = false, Callback = function(state) espTool = state end }):AddColorPicker("ToolColor", { Default = espColors.Tool, Title = "Tool Color", Callback = function(color) espColors.Tool = color end })
+	EspMainGroup:AddDropdown("ESPToolMode", {
+		Values = { "Mode 1: Short Text", "Mode 2: Full Name", "Mode 3: Item Image" },
+		Default = 1,
+		Multi = false,
+		Text = "ESP Tool Mode",
+		Callback = function(value) toolDisplayMode = value end
+	})
 	EspMainGroup:AddToggle("ESPSkeleton", { Text = "ESP Skeleton", Default = false, Callback = function(state) espSkel = state end })
 	EspMainGroup:AddToggle("ESPTracer", { Text = "ESP Tracker", Default = false, Callback = function(state) espTracer = state end }):AddColorPicker("TrackerColor", { Default = espColors.Tracker, Title = "Tracker Color", Callback = function(color) espColors.Tracker = color end })
 	EspMainGroup:AddToggle("ESPViewLook", { Text = "View Look", Default = false, Callback = function(state) showView = state end }):AddColorPicker("ViewColor", { Default = espColors.View, Title = "View Look Color", Callback = function(color) espColors.View = color end })
@@ -415,16 +344,9 @@ local success, err = pcall(function()
 	})
 
 	EspSetGroup:AddDropdown("BoxStyle", { Values = { "2D", "Corner", "3D" }, Default = 1, Multi = false, Text = "Box Style", Callback = function(value) boxStyleSetting = value end })
-	EspSetGroup:AddDropdown("TrackerPosition", { Values = { "top", "bottom", "mouse", "center" }, Default = 2, Multi = false, Text = "Tracker Position", Callback = function(value) trackerPosSetting = value end })
-	EspSetGroup:AddDropdown("ESPToolMode", {
-		Values = { "Mode 1: Short Text", "Mode 2: Full Name", "Mode 3: Item Image" },
-		Default = 1,
-		Multi = false,
-		Text = "Item Mode",
-		Callback = function(value) toolDisplayMode = value end
-	})
-	EspSetGroup:AddSlider("HealthbarThickness", { Text = "Healthbar Thickness", Default = 3, Min = 1, Max = 14, Rounding = 0, Callback = function(value) healthbarThickness = value end })
 	EspSetGroup:AddDropdown("HealthbarPosition", { Values = { "Left", "Right", "Top", "Bottom" }, Default = 1, Multi = false, Text = "Healthbar Position", Callback = function(value) healthbarPosSetting = value end })
+	EspSetGroup:AddSlider("HealthbarThickness", { Text = "Healthbar Thickness", Default = 3, Min = 1, Max = 14, Rounding = 0, Callback = function(value) healthbarThickness = value end })
+	EspSetGroup:AddDropdown("TrackerPosition", { Values = { "top", "bottom", "mouse", "center" }, Default = 2, Multi = false, Text = "Tracker Position", Callback = function(value) trackerPosSetting = value end })
 	EspSetGroup:AddSlider("ViewLength", { Text = "View Length", Default = 7, Min = 1, Max = 100, Rounding = 0, Callback = function(value) viewLengthSetting = value end })
 	EspSetGroup:AddSlider("ESPTextSize", { Text = "Text Size", Default = 13, Min = 3, Max = 20, Rounding = 0, Callback = function(value) textMaxSizeSetting = value end })
 	EspSetGroup:AddSlider("MaxESPDistance", { Text = "Max ESP Distance", Default = 1000, Min = 100, Max = 100000, Rounding = 0, Callback = function(value) maxConfigDist = value end })
@@ -582,11 +504,6 @@ local success, err = pcall(function()
 			if floatPart and floatPart.Parent then floatPart.Transparency = floatTransValue end
 		end
 	})
-	PartFloatGroup:AddToggle("RainbowFloatPart", {
-		Text = "Rainbow Part",
-		Default = false,
-		Callback = function(state) floatRainbow = state end
-	})
 
 	local yCoordLabel = YLockFloatGroup:AddLabel("Current Y: -- | Locked Y: None")
 	YLockFloatGroup:AddButton({
@@ -606,19 +523,17 @@ local success, err = pcall(function()
 			end
 			if lockedYValue then
 				yLockEnabled = true
-				if not yCirclePart or not yCirclePart.Parent then
-					yCirclePart = Instance.new("Part")
-					yCirclePart.Name = "XntYCircleFloat"
-					yCirclePart.Shape = Enum.PartType.Cylinder
-					yCirclePart.Size = Vector3.new(0.6, 26, 26)
-					yCirclePart.Anchored = true
-					yCirclePart.CanCollide = true
-					yCirclePart.Material = Enum.Material.SmoothPlastic
-					yCirclePart.Transparency = yCircleTransValue
-					yCirclePart.Color = yCircleColorValue
-					yCirclePart.Parent = workspace
+				if not yLockPart or not yLockPart.Parent then
+					yLockPart = Instance.new("Part")
+					yLockPart.Name = "XntYLockFloor"
+					yLockPart.Size = Vector3.new(24, 1, 24)
+					yLockPart.Anchored = true
+					yLockPart.Transparency = 0.75
+					yLockPart.Material = Enum.Material.SmoothPlastic
+					yLockPart.Color = Color3.fromRGB(0, 200, 255)
+					yLockPart.Parent = workspace
 				end
-				Library:Notify({ Title = "X-nT", Description = "Đã bật Y-Circle Float!", Time = 2.5 })
+				Library:Notify({ Title = "X-nT", Description = "Đã bật đi trên tọa độ Y đã lưu!", Time = 2.5 })
 			end
 		end
 	})
@@ -627,36 +542,12 @@ local success, err = pcall(function()
 		Func = function()
 			yLockEnabled = false
 			lockedYValue = nil
-			if yCirclePart then
-				pcall(function() yCirclePart:Destroy() end)
-				yCirclePart = nil
+			if yLockPart then
+				pcall(function() yLockPart:Destroy() end)
+				yLockPart = nil
 			end
-			Library:Notify({ Title = "X-nT", Description = "Đã xóa Y-Circle Float!", Time = 2 })
+			Library:Notify({ Title = "X-nT", Description = "Đã xóa Y-Lock!", Time = 2 })
 		end
-	})
-	YLockFloatGroup:AddLabel("Y-Circle Color"):AddColorPicker("YCircleColor", {
-		Default = yCircleColorValue,
-		Title = "Y-Circle Color",
-		Callback = function(color)
-			yCircleColorValue = color
-			if yCirclePart and yCirclePart.Parent then yCirclePart.Color = color end
-		end
-	})
-	YLockFloatGroup:AddSlider("YCircleTransparency", {
-		Text = "Y-Circle Transparency",
-		Default = 60,
-		Min = 0,
-		Max = 100,
-		Rounding = 0,
-		Callback = function(value)
-			yCircleTransValue = value / 100
-			if yCirclePart and yCirclePart.Parent then yCirclePart.Transparency = yCircleTransValue end
-		end
-	})
-	YLockFloatGroup:AddToggle("RainbowYCirclePart", {
-		Text = "Rainbow Part",
-		Default = false,
-		Callback = function(state) yCircleRainbow = state end
 	})
 
 	local scriptsList = {
@@ -739,19 +630,9 @@ local success, err = pcall(function()
 		end
 	})
 
-	local avatarUrl = string.format("https://www.roblox.com/headshot-thumbnail/image?userId=%d&width=150&height=150&format=png", lp.UserId)
-	PlayerInfoGroup:AddImage("PlayerAvatarImg", { Image = avatarUrl, Rect = Rect.new(0, 0, 0, 0), ScaleType = Enum.ScaleType.Fit, Height = 90 })
 	local infoPlayerLabel = PlayerInfoGroup:AddLabel("Loading player info...")
-
-	ScriptInfoGroup:AddLabel("Script: X-nT Hub")
-	ScriptInfoGroup:AddLabel("UI: Obsidian UI")
-	ScriptInfoGroup:AddLabel("Credit: X-nT")
-	ScriptInfoGroup:AddLabel("Info: Aimbot, Body/Head Hitbox, ESP, Dual TP, Y-Circle Float, Orbit Frame.")
-
-	local statusAimLabel = StatusInfoGroup:AddLabel("Aimbot: OFF")
-	local statusHbLabel = StatusInfoGroup:AddLabel("Hitbox: OFF")
-	local statusEspLabel = StatusInfoGroup:AddLabel("ESP: OFF")
-	local statusOrbitLabel = StatusInfoGroup:AddLabel("Orbit: OFF")
+	local infoStatusLabel = ScriptInfoGroup:AddLabel("Loading status...")
+	ScriptInfoGroup:AddLabel("Script: X-nT Hub\nUI Library: Obsidian\nCredit: X-nT & Contributors\nInfo Script: Multi-feature utility with custom ESP, separated Body/Head Hitbox, Dual TP & Float modes, Orbit & Frame Spin.")
 
 	SysGroup:AddToggle("AntiAFK", { Text = "Anti AFK", Default = false, Callback = function(state) antiAfk = state end })
 	local maxPlayersHop = 10
@@ -908,24 +789,15 @@ local success, err = pcall(function()
 	renderConn = RunService.RenderStepped:Connect(function(deltaTime)
 		local myChar = lp.Character
 		local myHRP = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso"))
-		local rainbowCol = Color3.fromHSV((tick() % 4) / 4, 1, 1)
-
-		if floatPart and floatPart.Parent then
-			floatPart.Transparency = floatTransValue
-			if floatRainbow then floatPart.Color = rainbowCol end
-		end
 
 		if myHRP then
 			local curY = myHRP.Position.Y
 			local lockedStr = lockedYValue and string.format("%.2f", lockedYValue) or "None"
-			yCoordLabel:SetText(string.format("Y: %.2f | Lock: %s%s", curY, lockedStr, yLockEnabled and " [ON]" or ""))
+			yCoordLabel:SetText(string.format("Current Y: %.2f | Locked Y: %s%s", curY, lockedStr, yLockEnabled and " [ON]" or ""))
 		end
-
 		if yLockEnabled and lockedYValue and myHRP then
-			if yCirclePart and yCirclePart.Parent then
-				yCirclePart.CFrame = CFrame.new(myHRP.Position.X, lockedYValue, myHRP.Position.Z) * CFrame.Angles(0, 0, math.rad(90))
-				yCirclePart.Transparency = yCircleTransValue
-				yCirclePart.Color = yCircleRainbow and rainbowCol or yCircleColorValue
+			if yLockPart and yLockPart.Parent then
+				yLockPart.CFrame = CFrame.new(myHRP.Position.X, lockedYValue, myHRP.Position.Z)
 			end
 			if myHRP.Position.Y < (lockedYValue + 3.4) then
 				myHRP.CFrame = CFrame.new(myHRP.Position.X, lockedYValue + 3.5, myHRP.Position.Z) * myHRP.CFrame.Rotation
@@ -936,7 +808,7 @@ local success, err = pcall(function()
 			fovCircle.Visible = aimShowPOV
 			if fovCircle.Visible then
 				fovCircle.Position, fovCircle.Radius = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2), aimFOVSize
-				fovCircle.Color = rainbowFOV and rainbowCol or aimPOVColor
+				fovCircle.Color = rainbowFOV and Color3.fromHSV((tick() % 4) / 4, 1, 1) or aimPOVColor
 			end
 		end
 
@@ -944,7 +816,7 @@ local success, err = pcall(function()
 		if aimbotEnabled then
 			local closestPlayer, shortestDistance, mousePos = nil, aimFOVSize, Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 			for _, plr in pairs(Players:GetPlayers()) do
-				if plr ~= lp and not excludedAimPlayers[plr.Name] then
+				if plr ~= lp and not excludedPlayers[plr.Name] then
 					if aimTeam and plr.Team == lp.Team then continue end
 					if ignoreAimbotTeam ~= "None" and plr.Team and plr.Team.Name == ignoreAimbotTeam then continue end
 					local char = plr.Character
@@ -978,10 +850,10 @@ local success, err = pcall(function()
 		end)
 
 		frameTickCounter = frameTickCounter + 1
-		local frameDivisor = 1
-		if frameSpinMode == "3 Frame" then frameDivisor = 3
-		elseif frameSpinMode == "4 Frame" then frameDivisor = 4
-		elseif frameSpinMode == "5 Frame" then frameDivisor = 5 end
+		local spinStepMultiplier = 1
+		if frameSpinMode == "3 Frame" then spinStepMultiplier = 3
+		elseif frameSpinMode == "4 Frame" then spinStepMultiplier = 4
+		elseif frameSpinMode == "5 Frame" then spinStepMultiplier = 5 end
 
 		if OrbitEnabled and TargetPlayerName ~= "" and TargetPlayerName ~= "Không có ai trong server" and myHRP and myChar then
 			for _, part in ipairs(myChar:GetDescendants()) do
@@ -991,17 +863,18 @@ local success, err = pcall(function()
 			local targetPlayer = Players:FindFirstChild(TargetPlayerName)
 			if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
 				local targetRoot = targetPlayer.Character.HumanoidRootPart
-				if frameDivisor == 1 or (frameTickCounter % frameDivisor == 0) then
-					currentAngle = currentAngle + (OrbitSpeed * math.max(deltaTime, 1 / 60) * frameDivisor)
-				end
+				local activeSpeed = OrbitSpeed * spinStepMultiplier
 				if OrbitMode == "Normal" then
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
 					local orbitPos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * OrbitDistance, 0, math.sin(currentAngle) * OrbitDistance)
 					myHRP.CFrame = CFrame.lookAt(orbitPos, targetRoot.Position)
 				elseif OrbitMode == "Trên đầu" then
-					local abovePos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * OrbitDistance, OrbitDistance, math.sin(currentAngle) * OrbitDistance)
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
+					local abovePos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * 0.6, OrbitDistance, math.sin(currentAngle) * 0.6)
 					myHRP.CFrame = CFrame.lookAt(abovePos, targetRoot.Position)
 				elseif OrbitMode == "Dưới chân" then
-					local belowPos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * OrbitDistance, -OrbitDistance, math.sin(currentAngle) * OrbitDistance)
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
+					local belowPos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * 0.6, -OrbitDistance, math.sin(currentAngle) * 0.6)
 					myHRP.CFrame = CFrame.lookAt(belowPos, targetRoot.Position)
 				elseif OrbitMode == "Sau lưng" then
 					local backPos = (targetRoot.CFrame * CFrame.new(0, 0, OrbitDistance)).Position
@@ -1012,7 +885,7 @@ local success, err = pcall(function()
 
 		for plr, esp in pairs(espCache) do
 			local successLoop = pcall(function()
-				local isExcludedHitbox = excludedHitboxPlayers[plr.Name] == true
+				local isExcluded = excludedPlayers[plr.Name] == true
 				if espTeam and plr.Team == lp.Team then safeHide(esp) return end
 				if ignoreEspTeam ~= "None" and plr.Team and plr.Team.Name == ignoreEspTeam then safeHide(esp) return end
 
@@ -1024,7 +897,7 @@ local success, err = pcall(function()
 				local aliveAllowed = hum and hum.Health > 0
 
 				if hrp then
-					local shouldBody = bodyHitboxEnabled and not isExcludedHitbox and aliveAllowed and teamAllowed
+					local shouldBody = bodyHitboxEnabled and not isExcluded and aliveAllowed and teamAllowed
 					if shouldBody then
 						if not originalHitbox[hrp] then
 							originalHitbox[hrp] = { s = hrp.Size, t = hrp.Transparency, c = hrp.CanCollide }
@@ -1037,7 +910,7 @@ local success, err = pcall(function()
 				end
 
 				if head and head:IsA("BasePart") then
-					local shouldHead = headHitboxEnabled and not isExcludedHitbox and aliveAllowed and teamAllowed
+					local shouldHead = headHitboxEnabled and not isExcluded and aliveAllowed and teamAllowed
 					if shouldHead then
 						if not originalHitbox[head] then
 							originalHitbox[head] = { s = head.Size, t = head.Transparency, c = head.CanCollide }
@@ -1285,13 +1158,23 @@ local success, err = pcall(function()
 			pcall(function()
 				local teamName = lp.Team and lp.Team.Name or "No Team"
 				infoPlayerLabel:SetText(string.format(
-					"Name: %s\nDisplay: %s\nUserId: %d\nAge: %d d\nTeam: %s",
+					"Username: %s\nDisplayName: %s\nUserId: %d\nAccount Age: %d days\nTeam: %s",
 					lp.Name, lp.DisplayName, lp.UserId, lp.AccountAge, teamName
 				))
-				statusAimLabel:SetText(string.format("Aimbot: %s | Wall: %s", aimbotEnabled and "ON" or "OFF", aimWall and "ON" or "OFF"))
-				statusHbLabel:SetText(string.format("Body HB: %s (%d) | Head HB: %s (%d)", bodyHitboxEnabled and "ON" or "OFF", bodyHitSize, headHitboxEnabled and "ON" or "OFF", headHitSize))
-				statusEspLabel:SetText(string.format("Box: %s | Skel: %s | Tool: %s", espBox and "ON" or "OFF", espSkel and "ON" or "OFF", toolDisplayMode))
-				statusOrbitLabel:SetText(string.format("Orbit: %s (%s) | Frame: %s | Y-Lock: %s", OrbitEnabled and "ON" or "OFF", OrbitMode, frameSpinMode, yLockEnabled and "ON" or "OFF"))
+				infoStatusLabel:SetText(string.format(
+					"Aimbot: %s | Body HB: %s | Head HB: %s\nESP Box: %s | Skeleton: %s | Tool Mode: %s\nOrbit: %s (%s) | Spin: %s\nY-Lock: %s | Anti-AFK: %s",
+					aimbotEnabled and "ON" or "OFF",
+					bodyHitboxEnabled and "ON" or "OFF",
+					headHitboxEnabled and "ON" or "OFF",
+					espBox and "ON" or "OFF",
+					espSkel and "ON" or "OFF",
+					toolDisplayMode,
+					OrbitEnabled and "ON" or "OFF",
+					OrbitMode,
+					frameSpinMode,
+					yLockEnabled and "ON" or "OFF",
+					antiAfk and "ON" or "OFF"
+				))
 			end)
 		end
 	end)
@@ -1306,17 +1189,7 @@ local success, err = pcall(function()
 		end
 	end)
 
-	ProximityPromptService.PromptButtonHoldBegan:Connect(function(p)
-		if instant then
-			if promptHoldDuration <= 0 then
-				fireproximityprompt(p)
-			else
-				task.delay(promptHoldDuration, function()
-					if p and p.Parent then fireproximityprompt(p) end
-				end)
-			end
-		end
-	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(p) if instant then fireproximityprompt(p) end end)
 	UIS.JumpRequest:Connect(function() if infJump and lp.Character then local hum = lp.Character:FindFirstChildOfClass("Humanoid") if hum then hum:ChangeState(3) end end end)
 	steppedConn = RunService.Stepped:Connect(function()
 		if noclip and lp.Character then
@@ -1338,7 +1211,7 @@ local success, err = pcall(function()
 		restoreAllHitboxes()
 		for plr in pairs(espCache) do removeESP(plr) end
 		if floatPart then pcall(function() floatPart:Destroy() end) end
-		if yCirclePart then pcall(function() yCirclePart:Destroy() end) end
+		if yLockPart then pcall(function() yLockPart:Destroy() end) end
 	end)
 
 	ThemeManager:SetLibrary(Library)
