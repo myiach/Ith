@@ -3,105 +3,54 @@ local success, err = pcall(function()
 	local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
 	local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
 	local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
-
-	local Options = Library.Options
-	local Toggles = Library.Toggles
-
-	Library.ForceCheckbox = false
-	Library.ShowToggleFrameInKeybinds = true
+	local Options, Toggles = Library.Options, Library.Toggles
+	Library.ForceCheckbox, Library.ShowToggleFrameInKeybinds = false, true
 
 	local Window = Library:CreateWindow({
 		Title = "X-nT",
-		Footer = "Obsidian UI Edition",
+		Footer = "Obsidian UI",
 		Icon = 95816097006870,
 		NotifySide = "Right",
-		ShowCustomCursor = true,
+		ShowCustomCursor = true
 	})
 
-	task.delay(0.25, function()
-		pcall(function()
-			for _, obj in ipairs(gethui():GetDescendants()) do
-				if obj:IsA("UICorner") then
-					obj.CornerRadius = UDim.new(0, 0)
-				end
-			end
-		end)
-	end)
-
 	local Tabs = {
-		Info = Window:AddTab("Info", "info"),
 		Main = Window:AddTab("Main", "sword"),
 		ESP = Window:AddTab("ESP", "eye"),
+		Teleport = Window:AddTab("Teleport", "map-pin"),
+		Float = Window:AddTab("Float", "cloud"),
 		Misc = Window:AddTab("Misc", "layers"),
-		["UI Settings"] = Window:AddTab("UI Settings", "settings"),
+		Info = Window:AddTab("Info", "info"),
+		["UI Settings"] = Window:AddTab("UI Settings", "settings")
 	}
 
-	local Players = game:GetService("Players")
-	local RunService = game:GetService("RunService")
-	local UIS = game:GetService("UserInputService")
-	local ProximityPromptService = game:GetService("ProximityPromptService")
-	local Lighting = game:GetService("Lighting")
-	local Teams = game:GetService("Teams")
-	local lp = Players.LocalPlayer
-	local camera = workspace.CurrentCamera
+	local BodyHitboxGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Body Hitbox", IconName = "box" })
+	local HeadHitboxGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Head Hitbox", IconName = "scan" })
+	local PlayerGroup = Tabs.Main:AddGroupbox({ Side = "Left", Name = "Local Player", IconName = "user" })
+	local AimGroup = Tabs.Main:AddGroupbox({ Side = "Right", Name = "Aimbot", IconName = "crosshair" })
 
-	local startClock = os.clock()
-	local function formatElapsed(sec)
-		local total = math.max(0, math.floor(sec))
-		local h = math.floor(total / 3600)
-		local m = math.floor((total % 3600) / 60)
-		local s = total % 60
-		return string.format("%02d:%02d:%02d", h, m, s)
-	end
+	local EspMainGroup = Tabs.ESP:AddGroupbox({ Side = "Left", Name = "ESP", IconName = "eye" })
+	local EspSetGroup = Tabs.ESP:AddGroupbox({ Side = "Right", Name = "ESP Settings", IconName = "sliders" })
 
-	local PlayerInfoBox = Tabs.Info:AddLeftGroupbox("Player")
-	local CreditsBox = Tabs.Info:AddLeftGroupbox("Credits")
-	local GameBox = Tabs.Info:AddLeftGroupbox("Game")
-	local VersionBox = Tabs.Info:AddRightGroupbox("Version")
-	local GamesSupportedBox = Tabs.Info:AddRightGroupbox("Games Supported")
+	local SingleTpGroup = Tabs.Teleport:AddGroupbox({ Side = "Left", Name = "Single Position", IconName = "map-pin" })
+	local MultiTpGroup = Tabs.Teleport:AddGroupbox({ Side = "Right", Name = "Saved Positions (Multi)", IconName = "bookmark" })
 
-	PlayerInfoBox:AddLabel("Welcome To Lumin, @" .. lp.Name .. "!", true)
-	PlayerInfoBox:AddLabel("Method: Lifetime Key", true)
-	PlayerInfoBox:AddLabel("Execution Amount: 0", true)
-	PlayerInfoBox:AddLabel("Remaining Time: Lifetime / Infinite", true)
-	local usageTimeLabel = PlayerInfoBox:AddLabel("Session Time: 00:00:00", true)
+	local PartFloatGroup = Tabs.Float:AddGroupbox({ Side = "Left", Name = "Float Part", IconName = "cloud" })
+	local YLockFloatGroup = Tabs.Float:AddGroupbox({ Side = "Right", Name = "Y-Coordinate Lock", IconName = "arrow-up-down" })
 
-	CreditsBox:AddLabel("UI: Obsidian UI Edition", true)
-	CreditsBox:AddLabel("Script: X-nT Hub", true)
+	local HubGroup = Tabs.Misc:AddGroupbox({ Side = "Left", Name = "Scripts Hub", IconName = "terminal" })
+	local OrbitGroup = Tabs.Misc:AddGroupbox({ Side = "Left", Name = "Orbit & Frame Spin", IconName = "orbit" })
+	local ToolGroup = Tabs.Misc:AddGroupbox({ Side = "Right", Name = "Tool", IconName = "wrench" })
+	local FixLagGroup = Tabs.Misc:AddGroupbox({ Side = "Right", Name = "Fix Lag / Performance", IconName = "zap" })
 
-	GameBox:AddLabel("Place ID: " .. tostring(game.PlaceId), true)
-	GameBox:AddLabel("Job ID: " .. tostring(game.JobId), true)
+	local PlayerInfoGroup = Tabs.Info:AddGroupbox({ Side = "Left", Name = "Player Info", IconName = "user" })
+	local ScriptInfoGroup = Tabs.Info:AddGroupbox({ Side = "Right", Name = "Script & Status", IconName = "cpu" })
 
-	VersionBox:AddLabel("Version Check: Active", true)
-	VersionBox:AddLabel("Status: Updated", true)
+	local SysGroup = Tabs["UI Settings"]:AddGroupbox({ Side = "Left", Name = "System Controls", IconName = "cpu" })
 
-	GamesSupportedBox:AddLabel("Universal Roblox Games", true)
-	GamesSupportedBox:AddLabel("Custom Scripts Hub", true)
-
-	local HitboxGroup = Tabs.Main:AddLeftGroupbox("HitBox Expander")
-	local PlayerGroup = Tabs.Main:AddLeftGroupbox("Local Player")
-	local AimGroup = Tabs.Main:AddRightGroupbox("Aimbot & Crosshair")
-	local EspTabbox = Tabs.ESP:AddLeftTabbox()
-	local EspMainSub = EspTabbox:AddTab("ESP")
-	local EspSetSub = EspTabbox:AddTab("ESP Settings")
-
-	local EspAxisTabbox = Tabs.ESP:AddRightTabbox()
-	local AxisNameTab = EspAxisTabbox:AddTab("Name")
-	local AxisHpTab = EspAxisTabbox:AddTab("Health%")
-	local AxisDistTab = EspAxisTabbox:AddTab("Distance")
-	local AxisToolTab = EspAxisTabbox:AddTab("Tool")
-
-	local EspFarGroup = Tabs.ESP:AddRightGroupbox("ESP Far Size & Style")
-
-	local HubGroup = Tabs.Misc:AddLeftGroupbox("Scripts Hub")
-	local TeleportGroup = Tabs.Misc:AddLeftGroupbox("Teleport Position")
-	local OrbitGroup = Tabs.Misc:AddLeftGroupbox("Orbit Configuration")
-
-	local ToolGroup = Tabs.Misc:AddRightGroupbox("Tool")
-	local FloatGroup = Tabs.Misc:AddRightGroupbox("Float")
-	local FixLagGroup = Tabs.Misc:AddRightGroupbox("Fix Lag / Performance")
-
-	local SysGroup = Tabs["UI Settings"]:AddLeftGroupbox("System Controls")
+	local Players, RunService, UIS = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService")
+	local ProximityPromptService, Lighting, Teams = game:GetService("ProximityPromptService"), game:GetService("Lighting"), game:GetService("Teams")
+	local lp, camera = Players.LocalPlayer, workspace.CurrentCamera
 
 	local stored_teams = { "None" }
 	for _, team in pairs(Teams:GetTeams()) do
@@ -120,12 +69,20 @@ local success, err = pcall(function()
 		end)
 	end)
 
-	local hitbox, hitSize, hitTrans, hitTeam, hitPart = false, 5, 0.5, false, "HumanoidRootPart"
-	local ignoreHitboxTeam, instant, originalHitbox, espCache = "None", true, {}, {}
+	local bodyHitboxEnabled, bodyHitSize, bodyHitTrans = false, 5, 0.5
+	local headHitboxEnabled, headHitSize, headHitTrans = false, 5, 0.5
+	local hitTeam, ignoreHitboxTeam = false, "None"
+	local originalHitbox = {}
+	local excludedPlayers = {}
 
+	local espCache = {}
 	local espBox, espWall, espTeam, espTeamColor, espHP, espName, espDist, espTool, espSkel, espBar, espTracer =
 		false, false, false, false, false, false, false, false, false, false, false
 	local espChams, espHighlight, ignoreEspTeam = false, false, "None"
+	local toolDisplayMode = "Mode 1: Short Text"
+	local healthbarPosSetting = "Left"
+	local healthbarThickness = 3
+
 	local showView, tpWalk, tpSpeed, infJump, noclip = false, false, 0.15, false, false
 	local defaultPhysics = { WalkSpeed = 16, JumpPower = 50, Gravity = workspace.Gravity }
 
@@ -133,26 +90,9 @@ local success, err = pcall(function()
 		false, false, false, true, false, 0.25, 100, "HumanoidRootPart"
 	local ignoreAimbotTeam, aimPOVColor, aimPrediction, aimPredictionScale, rainbowFOV =
 		"None", Color3.fromRGB(255, 255, 255), false, 50, false
-	local povOffsetX, povOffsetY = 0, 0
-
-	local crossEnabled, crossSpin, crossSpinSpeed = false, false, 3
-	local crossPreset, customCrossId = "None", ""
 
 	local boxStyleSetting, trackerPosSetting, viewLengthSetting, textMaxSizeSetting = "2D", "bottom", 7, 13
 	local maxConfigDist, espMinBoxSizeFar, chamsFillTransparency, chamsOutlineTransparency = 1000, 5, 0.5, 0
-	local espMode = "Mode 1"
-	local espNamePos, espDistPos, espToolPos, espHpPos = "Top", "Bottom", "Bottom", "Top"
-	local espSpacing = 14
-	local nameOffX, nameOffY = 0, 0
-	local hpOffX, hpOffY = 0, 0
-	local distOffX, distOffY = 0, 0
-	local toolOffX, toolOffY = 0, 0
-	local minNameFar, maxNameFar = 8, 22
-	local minHpFar, maxHpFar = 8, 22
-	local minDistFar, maxDistFar = 8, 22
-	local minToolFar, maxToolFar = 8, 22
-	local minBarFar, maxBarFar = 10, 120
-	local barPosSetting, barThicknessSetting = "Left", 2
 
 	local espColors = {
 		Box = Color3.fromRGB(255, 255, 255),
@@ -164,16 +104,24 @@ local success, err = pcall(function()
 		Tracker = Color3.fromRGB(255, 255, 255),
 		View = Color3.fromRGB(255, 255, 0),
 		ChamsFill = Color3.fromRGB(0, 255, 255),
-		ChamsOutline = Color3.fromRGB(255, 255, 255),
+		ChamsOutline = Color3.fromRGB(255, 255, 255)
 	}
-
 	local espColorVisible, espColorInvisible = Color3.fromRGB(0, 255, 0), Color3.fromRGB(255, 0, 0)
+
 	local savedFloatCFrame, floatPart, floatSizeValue, floatTransValue, floatColorValue =
 		nil, nil, 15, 0.5, Color3.fromRGB(0, 255, 255)
+	local yLockEnabled, lockedYValue, yLockPart = false, nil, nil
+
 	local OrbitEnabled, TargetPlayerName, OrbitMode, OrbitDistance, OrbitSpeed, currentAngle =
 		false, "", "Normal", 5, 2, 0
-	local savedTeleportCFrame, wsInputVal, jpInputVal, gravInputVal, applyCustomPhysics =
-		nil, 16, 50, 196.2, false
+	local frameSpinMode = "Normal"
+	local frameTickCounter = 0
+
+	local savedTeleportCFrame = nil
+	local multiTeleportList = {}
+	local selectedMultiTpIndex = 1
+
+	local wsInputVal, jpInputVal, gravInputVal, applyCustomPhysics = 16, 50, 196.2, false
 
 	lp.CharacterAdded:Connect(function(char)
 		local hum = char:WaitForChild("Humanoid", 5)
@@ -185,39 +133,116 @@ local success, err = pcall(function()
 		defaultPhysics.WalkSpeed = lp.Character:FindFirstChildOfClass("Humanoid").WalkSpeed
 		defaultPhysics.JumpPower = lp.Character:FindFirstChildOfClass("Humanoid").JumpPower
 	end
-	HitboxGroup:AddToggle("EnableHitbox", {
-		Text = "Enable Hitbox",
+
+	local supers = { ["0"] = "⁰", ["1"] = "¹", ["2"] = "²", ["3"] = "³", ["4"] = "⁴", ["5"] = "⁵", ["6"] = "⁶", ["7"] = "⁷", ["8"] = "⁸", ["9"] = "⁹" }
+	local function toSuperscriptNumber(num)
+		local exp = math.floor(math.log10(math.max(num, 1)))
+		local expStr = tostring(exp):gsub("%d", function(d) return supers[d] or d end)
+		return "10" .. expStr
+	end
+
+	local function formatMetricValue(num, suffix)
+		local absNum = math.abs(math.floor(num))
+		if absNum >= 10000 then
+			return toSuperscriptNumber(absNum) .. suffix
+		end
+		return tostring(math.floor(num)) .. suffix
+	end
+
+	local function formatShortToolName(toolName)
+		if not toolName or toolName == "" or toolName == "None" then return "None" end
+		if #toolName > 5 then
+			return string.sub(toolName, 1, 5) .. "..."
+		end
+		return toolName
+	end
+
+	local function getToolIconId(tool)
+		if not tool then return nil end
+		if typeof(tool.TextureId) == "string" and tool.TextureId ~= "" and tool.TextureId ~= "rbxassetid://0" then
+			return tool.TextureId
+		end
+		for _, desc in ipairs(tool:GetDescendants()) do
+			if desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
+				if typeof(desc.Image) == "string" and desc.Image ~= "" and desc.Image ~= "rbxassetid://0" then
+					return desc.Image
+				end
+			end
+		end
+		return nil
+	end
+
+	local function restoreAllHitboxes()
+		for part, data in pairs(originalHitbox) do
+			if part and part.Parent then
+				part.Size = data.s
+				part.Transparency = data.t
+				part.CanCollide = data.c
+			end
+		end
+		table.clear(originalHitbox)
+	end
+
+	local function getOtherPlayerNames()
+		local names = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= lp then
+				table.insert(names, player.Name)
+			end
+		end
+		if #names == 0 then
+			table.insert(names, "Không có ai trong server")
+		end
+		return names
+	end
+	BodyHitboxGroup:AddToggle("EnableBodyHitbox", {
+		Text = "Enable Body Hitbox",
 		Default = false,
 		Callback = function(state)
-			hitbox = state
-			if not hitbox then
-				for part, data in pairs(originalHitbox) do
-					if part and part.Parent then
-						part.Size, part.Transparency, part.CanCollide = data.s, data.t, data.c
-					end
-				end
-				table.clear(originalHitbox)
-			end
-		end,
+			bodyHitboxEnabled = state
+			if not state then restoreAllHitboxes() end
+		end
 	})
-	HitboxGroup:AddToggle("HitboxTeamcheck", { Text = "Teamcheck", Default = false, Callback = function(state) hitTeam = state end })
-	HitboxGroup:AddDropdown("HitboxIgnoreTeam", { Values = stored_teams, Default = 1, Multi = false, Text = "Ignore Team", Callback = function(value) ignoreHitboxTeam = value end })
-	HitboxGroup:AddSlider("HitboxSize", { Text = "Hitbox Size", Default = 5, Min = 1, Max = 1367, Rounding = 0, Callback = function(value) hitSize = value end })
-	HitboxGroup:AddSlider("HitboxTransparency", { Text = "Hitbox Transparency", Default = 50, Min = 0, Max = 100, Rounding = 0, Callback = function(value) hitTrans = value / 100 end })
-	HitboxGroup:AddDropdown("HitboxTargetPart", {
-		Values = { "HumanoidRootPart", "Head" },
-		Default = 1,
-		Multi = false,
-		Text = "Target Part",
-		Callback = function(value)
-			for part, data in pairs(originalHitbox) do
-				if part and part.Parent then
-					part.Size, part.Transparency, part.CanCollide = data.s, data.t, data.c
-				end
-			end
-			table.clear(originalHitbox)
-			hitPart = value
-		end,
+	BodyHitboxGroup:AddSlider("BodyHitboxSize", {
+		Text = "Body Size",
+		Default = 5,
+		Min = 1,
+		Max = 1367,
+		Rounding = 0,
+		Callback = function(value) bodyHitSize = value end
+	})
+	BodyHitboxGroup:AddSlider("BodyHitboxTransparency", {
+		Text = "Body Transparency",
+		Default = 50,
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Callback = function(value) bodyHitTrans = value / 100 end
+	})
+
+	HeadHitboxGroup:AddToggle("EnableHeadHitbox", {
+		Text = "Enable Head Hitbox",
+		Default = false,
+		Callback = function(state)
+			headHitboxEnabled = state
+			if not state then restoreAllHitboxes() end
+		end
+	})
+	HeadHitboxGroup:AddSlider("HeadHitboxSize", {
+		Text = "Head Size",
+		Default = 5,
+		Min = 1,
+		Max = 1367,
+		Rounding = 0,
+		Callback = function(value) headHitSize = value end
+	})
+	HeadHitboxGroup:AddSlider("HeadHitboxTransparency", {
+		Text = "Head Transparency",
+		Default = 50,
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Callback = function(value) headHitTrans = value / 100 end
 	})
 
 	PlayerGroup:AddToggle("TPWalk", { Text = "TP Walk", Default = false, Callback = function(state) tpWalk = state end })
@@ -233,18 +258,16 @@ local success, err = pcall(function()
 			applyCustomPhysics = state
 			if state then
 				if lp.Character and lp.Character:FindFirstChildOfClass("Humanoid") then
-					lp.Character:FindFirstChildOfClass("Humanoid").WalkSpeed, lp.Character:FindFirstChildOfClass("Humanoid").JumpPower =
-						wsInputVal, jpInputVal
+					lp.Character:FindFirstChildOfClass("Humanoid").WalkSpeed, lp.Character:FindFirstChildOfClass("Humanoid").JumpPower = wsInputVal, jpInputVal
 				end
 				workspace.Gravity = gravInputVal
 			else
 				if lp.Character and lp.Character:FindFirstChildOfClass("Humanoid") then
-					lp.Character:FindFirstChildOfClass("Humanoid").WalkSpeed, lp.Character:FindFirstChildOfClass("Humanoid").JumpPower =
-						defaultPhysics.WalkSpeed, defaultPhysics.JumpPower
+					lp.Character:FindFirstChildOfClass("Humanoid").WalkSpeed, lp.Character:FindFirstChildOfClass("Humanoid").JumpPower = defaultPhysics.WalkSpeed, defaultPhysics.JumpPower
 				end
 				workspace.Gravity = defaultPhysics.Gravity
 			end
-		end,
+		end
 	})
 	PlayerGroup:AddSlider("CustomWalkSpeed", { Text = "Custom WalkSpeed", Default = 16, Min = 16, Max = 500, Rounding = 0, Callback = function(value) wsInputVal = value end })
 	PlayerGroup:AddSlider("CustomJumpPower", { Text = "Custom JumpPower", Default = 50, Min = 50, Max = 500, Rounding = 0, Callback = function(value) jpInputVal = value end })
@@ -254,111 +277,278 @@ local success, err = pcall(function()
 	AimGroup:AddToggle("AimWallcheck", { Text = "Wallcheck", Default = false, Callback = function(state) aimWall = state end })
 	AimGroup:AddToggle("AimTeamcheck", { Text = "Teamcheck", Default = false, Callback = function(state) aimTeam = state end })
 	AimGroup:AddDropdown("AimIgnoreTeam", { Values = stored_teams, Default = 1, Multi = false, Text = "Ignore Team", Callback = function(value) ignoreAimbotTeam = value end })
-	AimGroup:AddToggle("AimDeadCheck", { Text = "Dead Check", Default = true, Callback = function(state) aimDie = state end })
-	AimGroup:AddToggle("ShowFOVCircle", { Text = "Show FOV Circle", Default = false, Callback = function(state) aimShowPOV = state end }):AddColorPicker("FOVColor", {
-		Default = aimPOVColor,
-		Title = "FOV Color",
-		Callback = function(color) aimPOVColor = color end,
+	AimGroup:AddDropdown("IgnoreAimHitboxPlayers", {
+		Values = getOtherPlayerNames(),
+		Default = {},
+		Multi = true,
+		Searchable = true,
+		Text = "Không Hitbox / Aim Người",
+		Callback = function(selectedMap)
+			table.clear(excludedPlayers)
+			if type(selectedMap) == "table" then
+				for k, v in pairs(selectedMap) do
+					if type(k) == "string" and v == true then
+						excludedPlayers[k] = true
+					elseif type(v) == "string" then
+						excludedPlayers[v] = true
+					end
+				end
+			end
+		end
 	})
+	AimGroup:AddButton({
+		Text = "Refresh Ignored Players",
+		Func = function()
+			local names = getOtherPlayerNames()
+			if Options.IgnoreAimHitboxPlayers and Options.IgnoreAimHitboxPlayers.SetValues then
+				Options.IgnoreAimHitboxPlayers:SetValues(names)
+			end
+		end
+	})
+	AimGroup:AddToggle("AimDeadCheck", { Text = "Dead Check", Default = true, Callback = function(state) aimDie = state end })
+	AimGroup:AddToggle("ShowFOVCircle", { Text = "Show FOV Circle", Default = false, Callback = function(state) aimShowPOV = state end })
+		:AddColorPicker("FOVColor", { Default = aimPOVColor, Title = "FOV Color", Callback = function(color) aimPOVColor = color end })
 	AimGroup:AddToggle("AimPrediction", { Text = "Prediction", Default = false, Callback = function(state) aimPrediction = state end })
 	AimGroup:AddSlider("PredictionPercent", { Text = "Prediction%", Default = 50, Min = 0, Max = 100, Rounding = 0, Callback = function(value) aimPredictionScale = value end })
 	AimGroup:AddToggle("RainbowFOV", { Text = "Rainbow FOV", Default = false, Callback = function(state) rainbowFOV = state end })
 	AimGroup:AddSlider("AimbotSmoothness", { Text = "Aimbot Smoothness", Default = 0.25, Min = 0.05, Max = 1, Rounding = 2, Callback = function(value) aimSmooth = value end })
 	AimGroup:AddSlider("FOVRadiusSize", { Text = "FOV Radius Size", Default = 100, Min = 10, Max = 800, Rounding = 0, Callback = function(value) aimFOVSize = value end })
-	AimGroup:AddSlider("POVOffsetX", { Text = "POV X", Default = 0, Min = -400, Max = 400, Rounding = 0, Callback = function(value) povOffsetX = value end })
-	AimGroup:AddSlider("POVOffsetY", { Text = "POV Y", Default = 0, Min = -400, Max = 400, Rounding = 0, Callback = function(value) povOffsetY = value end })
 	AimGroup:AddDropdown("AimbotTarget", { Values = { "HumanoidRootPart", "Head" }, Default = 1, Multi = false, Text = "Aimbot Target", Callback = function(value) aimPart = value end })
 
-	AimGroup:AddDivider()
-	AimGroup:AddToggle("EnableCrosshair", { Text = "Custom Crosshair", Default = false, Callback = function(value) crossEnabled = value end })
-	AimGroup:AddInput("CustomCrosshairId", {
-		Default = "",
-		Finished = false,
-		ClearTextOnFocus = false,
-		Text = "Crosshair ID",
-		Placeholder = "Nhập ID...",
-		Callback = function(value) customCrossId = value end,
-	})
-	AimGroup:AddDropdown("CrosshairPreset", {
-		Values = { "None", "Arc Ring", "Hex Grid", "Triple Bar", "Bracket", "Slash Circle" },
+	EspMainGroup:AddToggle("ESPBox", { Text = "ESP Box", Default = false, Callback = function(state) espBox = state end }):AddColorPicker("BoxColor", { Default = espColors.Box, Title = "Box Color", Callback = function(color) espColors.Box = color end })
+	EspMainGroup:AddToggle("ESPName", { Text = "ESP Name", Default = false, Callback = function(state) espName = state end }):AddColorPicker("NameColor", { Default = espColors.Name, Title = "Name Color", Callback = function(color) espColors.Name = color end })
+	EspMainGroup:AddToggle("ESPHP", { Text = "ESP Health%", Default = false, Callback = function(state) espHP = state end }):AddColorPicker("HPColor", { Default = espColors.HP, Title = "Health Text Color", Callback = function(color) espColors.HP = color end })
+	EspMainGroup:AddToggle("ESPBar", { Text = "ESP Healthbar", Default = false, Callback = function(state) espBar = state end }):AddColorPicker("HealthbarColor", { Default = espColors.Healthbar, Title = "Healthbar Color", Callback = function(color) espColors.Healthbar = color end })
+	EspMainGroup:AddToggle("ESPDist", { Text = "ESP Distance", Default = false, Callback = function(state) espDist = state end }):AddColorPicker("DistanceColor", { Default = espColors.Distance, Title = "Distance Color", Callback = function(color) espColors.Distance = color end })
+	EspMainGroup:AddToggle("ESPTool", { Text = "ESP Tool", Default = false, Callback = function(state) espTool = state end }):AddColorPicker("ToolColor", { Default = espColors.Tool, Title = "Tool Color", Callback = function(color) espColors.Tool = color end })
+	EspMainGroup:AddDropdown("ESPToolMode", {
+		Values = { "Mode 1: Short Text", "Mode 2: Full Name", "Mode 3: Item Image" },
 		Default = 1,
 		Multi = false,
-		Text = "Crosshair Dropdown",
-		Callback = function(value) crossPreset = value end,
+		Text = "ESP Tool Mode",
+		Callback = function(value) toolDisplayMode = value end
 	})
-	AimGroup:AddToggle("CrosshairSpin", { Text = "Crosshair Spin", Default = false, Callback = function(value) crossSpin = value end })
-	AimGroup:AddSlider("CrosshairSpinSpeed", { Text = "Spin Speed", Default = 3, Min = 0, Max = 36, Rounding = 1, Callback = function(value) crossSpinSpeed = value end })
-
-	EspMainSub:AddToggle("ESPBox", { Text = "ESP Box", Default = false, Callback = function(state) espBox = state end }):AddColorPicker("BoxColor", { Default = espColors.Box, Title = "Box Color", Callback = function(color) espColors.Box = color end })
-	EspMainSub:AddToggle("ESPName", { Text = "ESP Name", Default = false, Callback = function(state) espName = state end }):AddColorPicker("NameColor", { Default = espColors.Name, Title = "Name Color", Callback = function(color) espColors.Name = color end })
-	EspMainSub:AddToggle("ESPHP", { Text = "ESP Health%", Default = false, Callback = function(state) espHP = state end }):AddColorPicker("HPColor", { Default = espColors.HP, Title = "Health Text Color", Callback = function(color) espColors.HP = color end })
-	EspMainSub:AddToggle("ESPBar", { Text = "ESP Healthbar", Default = false, Callback = function(state) espBar = state end }):AddColorPicker("HealthbarColor", { Default = espColors.Healthbar, Title = "Healthbar Color", Callback = function(color) espColors.Healthbar = color end })
-	EspMainSub:AddToggle("ESPDist", { Text = "ESP Distance", Default = false, Callback = function(state) espDist = state end }):AddColorPicker("DistanceColor", { Default = espColors.Distance, Title = "Distance Color", Callback = function(color) espColors.Distance = color end })
-	EspMainSub:AddToggle("ESPTool", { Text = "ESP Tool", Default = false, Callback = function(state) espTool = state end }):AddColorPicker("ToolColor", { Default = espColors.Tool, Title = "Tool Color", Callback = function(color) espColors.Tool = color end })
-	EspMainSub:AddToggle("ESPSkeleton", { Text = "ESP Skeleton", Default = false, Callback = function(state) espSkel = state end })
-	EspMainSub:AddToggle("ESPTracer", { Text = "ESP Tracker", Default = false, Callback = function(state) espTracer = state end }):AddColorPicker("TrackerColor", { Default = espColors.Tracker, Title = "Tracker Color", Callback = function(color) espColors.Tracker = color end })
-	EspMainSub:AddToggle("ESPViewLook", { Text = "View Look", Default = false, Callback = function(state) showView = state end }):AddColorPicker("ViewColor", { Default = espColors.View, Title = "View Look Color", Callback = function(color) espColors.View = color end })
-	EspMainSub:AddToggle("ESPChams", { Text = "Cham", Default = false, Callback = function(state) espChams = state end }):AddColorPicker("ChamsFillColor", { Default = espColors.ChamsFill, Title = "Cham Color", Callback = function(color) espColors.ChamsFill = color end })
-	EspMainSub:AddToggle("ESPHighlight", { Text = "Highlight", Default = false, Callback = function(state) espHighlight = state end }):AddColorPicker("ChamsOutlineColor", { Default = espColors.ChamsOutline, Title = "Highlight Color", Callback = function(color) espColors.ChamsOutline = color end })
-	EspMainSub:AddButton({
+	EspMainGroup:AddToggle("ESPSkeleton", { Text = "ESP Skeleton", Default = false, Callback = function(state) espSkel = state end })
+	EspMainGroup:AddToggle("ESPTracer", { Text = "ESP Tracker", Default = false, Callback = function(state) espTracer = state end }):AddColorPicker("TrackerColor", { Default = espColors.Tracker, Title = "Tracker Color", Callback = function(color) espColors.Tracker = color end })
+	EspMainGroup:AddToggle("ESPViewLook", { Text = "View Look", Default = false, Callback = function(state) showView = state end }):AddColorPicker("ViewColor", { Default = espColors.View, Title = "View Look Color", Callback = function(color) espColors.View = color end })
+	EspMainGroup:AddToggle("ESPChams", { Text = "Cham", Default = false, Callback = function(state) espChams = state end }):AddColorPicker("ChamsFillColor", { Default = espColors.ChamsFill, Title = "Cham Color", Callback = function(color) espColors.ChamsFill = color end })
+	EspMainGroup:AddToggle("ESPHighlight", { Text = "Highlight", Default = false, Callback = function(state) espHighlight = state end }):AddColorPicker("ChamsOutlineColor", { Default = espColors.ChamsOutline, Title = "Highlight Color", Callback = function(color) espColors.ChamsOutline = color end })
+	EspMainGroup:AddButton({
 		Text = "Reset All Colors",
 		Func = function()
 			espColors.Box, espColors.Name, espColors.HP, espColors.Healthbar, espColors.Distance, espColors.Tool, espColors.Tracker, espColors.View, espColors.ChamsFill, espColors.ChamsOutline =
-				Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(0, 255, 0),
-				Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 0),
-				Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 255, 255)
+				Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(0, 255, 0), Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 0), Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 255, 255)
 			espColorVisible, espColorInvisible = Color3.fromRGB(0, 255, 0), Color3.fromRGB(255, 0, 0)
-		end,
+		end
 	})
 
-	EspSetSub:AddDropdown("ESPMode", { Values = { "Mode 1", "Mode 2" }, Default = 1, Multi = false, Text = "ESP Mode", Callback = function(value) espMode = value end })
-	EspSetSub:AddDropdown("BoxStyle", { Values = { "2D", "Corner", "3D", "3D Corner" }, Default = 1, Multi = false, Text = "Box Style", Callback = function(value) boxStyleSetting = value end })
-	EspSetSub:AddDropdown("ESPNamePos", { Values = { "Top", "Bottom", "Left", "Right" }, Default = 1, Multi = false, Text = "ESP Name Pos", Callback = function(value) espNamePos = value end })
-	EspSetSub:AddDropdown("ESPHpPos", { Values = { "Top", "Bottom", "Left", "Right" }, Default = 1, Multi = false, Text = "ESP Health% Pos", Callback = function(value) espHpPos = value end })
-	EspSetSub:AddDropdown("ESPDistPos", { Values = { "Top", "Bottom", "Left", "Right" }, Default = 2, Multi = false, Text = "ESP Dist Pos", Callback = function(value) espDistPos = value end })
-	EspSetSub:AddDropdown("ESPToolPos", { Values = { "Top", "Bottom", "Left", "Right" }, Default = 2, Multi = false, Text = "ESP Tool Pos", Callback = function(value) espToolPos = value end })
-	EspSetSub:AddSlider("ESPSpacing", { Text = "ESP Text Spacing", Default = 14, Min = 4, Max = 40, Rounding = 0, Callback = function(value) espSpacing = value end })
-	EspSetSub:AddDropdown("HealthbarPos", { Values = { "Left", "Right", "Top", "Bottom" }, Default = 1, Multi = false, Text = "Healthbar Pos", Callback = function(value) barPosSetting = value end })
-	EspSetSub:AddSlider("HealthbarThickness", { Text = "Healthbar Thickness", Default = 2, Min = 1, Max = 12, Rounding = 0, Callback = function(value) barThicknessSetting = value end })
-	EspSetSub:AddSlider("MinBarFar", { Text = "Min Healthbar Size Far", Default = 10, Min = 2, Max = 100, Rounding = 0, Callback = function(value) minBarFar = value end })
-	EspSetSub:AddSlider("MaxBarFar", { Text = "Max Healthbar Size Far", Default = 120, Min = 10, Max = 300, Rounding = 0, Callback = function(value) maxBarFar = value end })
-	EspSetSub:AddDropdown("TrackerPosition", { Values = { "top", "bottom", "mouse", "center" }, Default = 2, Multi = false, Text = "Tracker Position", Callback = function(value) trackerPosSetting = value end })
-	EspSetSub:AddSlider("ViewLength", { Text = "View Length", Default = 7, Min = 1, Max = 100, Rounding = 0, Callback = function(value) viewLengthSetting = value end })
-	EspSetSub:AddSlider("ESPTextSize", { Text = "Text Size", Default = 13, Min = 3, Max = 20, Rounding = 0, Callback = function(value) textMaxSizeSetting = value end })
-	EspSetSub:AddSlider("MaxESPDistance", { Text = "Max ESP Distance", Default = 1000, Min = 100, Max = 100000, Rounding = 0, Callback = function(value) maxConfigDist = value end })
-	EspSetSub:AddSlider("MinBoxSizeFar", { Text = "Min Box Size Far", Default = 5, Min = 5, Max = 36, Rounding = 0, Callback = function(value) espMinBoxSizeFar = value end })
-	EspSetSub:AddSlider("ChamTransparency", { Text = "Cham Transparency", Default = 50, Min = 0, Max = 100, Rounding = 0, Callback = function(value) chamsFillTransparency = value / 100 end })
-	EspSetSub:AddSlider("HighlightTransparency", { Text = "Highlight Transparency", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(value) chamsOutlineTransparency = value / 100 end })
-	EspSetSub:AddToggle("ESPTeamcheck", { Text = "Teamcheck", Default = false, Callback = function(state) espTeam = state end })
-	EspSetSub:AddDropdown("ESPIgnoreTeam", { Values = stored_teams, Default = 1, Multi = false, Text = "Ignore Team", Callback = function(value) ignoreEspTeam = value end })
-	EspSetSub:AddToggle("ESPColorTeam", { Text = "Color Team", Default = false, Callback = function(state) espTeamColor = state end })
-	EspSetSub:AddToggle("ESPWallcheck", { Text = "Wallcheck", Default = false, Callback = function(state) espWall = state end }):AddColorPicker("VisibleColor", {
-		Default = espColorVisible,
-		Title = "Visible Color",
-		Callback = function(color) espColorVisible = color end,
-	}):AddColorPicker("InvisibleColor", {
-		Default = espColorInvisible,
-		Title = "Invisible Color",
-		Callback = function(color) espColorInvisible = color end,
+	EspSetGroup:AddDropdown("BoxStyle", { Values = { "2D", "Corner", "3D" }, Default = 1, Multi = false, Text = "Box Style", Callback = function(value) boxStyleSetting = value end })
+	EspSetGroup:AddDropdown("HealthbarPosition", { Values = { "Left", "Right", "Top", "Bottom" }, Default = 1, Multi = false, Text = "Healthbar Position", Callback = function(value) healthbarPosSetting = value end })
+	EspSetGroup:AddSlider("HealthbarThickness", { Text = "Healthbar Thickness", Default = 3, Min = 1, Max = 14, Rounding = 0, Callback = function(value) healthbarThickness = value end })
+	EspSetGroup:AddDropdown("TrackerPosition", { Values = { "top", "bottom", "mouse", "center" }, Default = 2, Multi = false, Text = "Tracker Position", Callback = function(value) trackerPosSetting = value end })
+	EspSetGroup:AddSlider("ViewLength", { Text = "View Length", Default = 7, Min = 1, Max = 100, Rounding = 0, Callback = function(value) viewLengthSetting = value end })
+	EspSetGroup:AddSlider("ESPTextSize", { Text = "Text Size", Default = 13, Min = 3, Max = 20, Rounding = 0, Callback = function(value) textMaxSizeSetting = value end })
+	EspSetGroup:AddSlider("MaxESPDistance", { Text = "Max ESP Distance", Default = 1000, Min = 100, Max = 100000, Rounding = 0, Callback = function(value) maxConfigDist = value end })
+	EspSetGroup:AddSlider("MinBoxSizeFar", { Text = "Min Box Size Far", Default = 5, Min = 5, Max = 36, Rounding = 0, Callback = function(value) espMinBoxSizeFar = value end })
+	EspSetGroup:AddSlider("ChamTransparency", { Text = "Cham Transparency", Default = 50, Min = 0, Max = 100, Rounding = 0, Callback = function(value) chamsFillTransparency = value / 100 end })
+	EspSetGroup:AddSlider("HighlightTransparency", { Text = "Highlight Transparency", Default = 0, Min = 0, Max = 100, Rounding = 0, Callback = function(value) chamsOutlineTransparency = value / 100 end })
+	EspSetGroup:AddToggle("ESPTeamcheck", { Text = "Teamcheck", Default = false, Callback = function(state) espTeam = state end })
+	EspSetGroup:AddDropdown("ESPIgnoreTeam", { Values = stored_teams, Default = 1, Multi = false, Text = "Ignore Team", Callback = function(value) ignoreEspTeam = value end })
+	EspSetGroup:AddToggle("ESPColorTeam", { Text = "Color Team", Default = false, Callback = function(state) espTeamColor = state end })
+	EspSetGroup:AddToggle("ESPWallcheck", { Text = "Wallcheck", Default = false, Callback = function(state) espWall = state end })
+		:AddColorPicker("VisibleColor", { Default = espColorVisible, Title = "Visible Color", Callback = function(color) espColorVisible = color end })
+		:AddColorPicker("InvisibleColor", { Default = espColorInvisible, Title = "Invisible Color", Callback = function(color) espColorInvisible = color end })
+	SingleTpGroup:AddButton({
+		Text = "Save Single Position",
+		Func = function()
+			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				savedTeleportCFrame = lp.Character.HumanoidRootPart.CFrame
+				Library:Notify({ Title = "X-nT", Description = "Đã lưu vị trí đơn!", Time = 3 })
+			else
+				Library:Notify({ Title = "X-nT", Description = "Không tìm thấy nhân vật!", Time = 3 })
+			end
+		end
+	})
+	SingleTpGroup:AddButton({
+		Text = "TP to Single Position",
+		Func = function()
+			if savedTeleportCFrame and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				lp.Character.HumanoidRootPart.CFrame = savedTeleportCFrame
+			else
+				Library:Notify({ Title = "X-nT", Description = "Chưa có vị trí lưu!", Time = 3 })
+			end
+		end
 	})
 
-	AxisNameTab:AddSlider("NameX", { Text = "Name X", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) nameOffX = v end })
-	AxisNameTab:AddSlider("NameY", { Text = "Name Y", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) nameOffY = v end })
-	AxisHpTab:AddSlider("HpX", { Text = "Health% X", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) hpOffX = v end })
-	AxisHpTab:AddSlider("HpY", { Text = "Health% Y", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) hpOffY = v end })
-	AxisDistTab:AddSlider("DistX", { Text = "Distance X", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) distOffX = v end })
-	AxisDistTab:AddSlider("DistY", { Text = "Distance Y", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) distOffY = v end })
-	AxisToolTab:AddSlider("ToolX", { Text = "Tool X", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) toolOffX = v end })
-	AxisToolTab:AddSlider("ToolY", { Text = "Tool Y", Default = 0, Min = -200, Max = 200, Rounding = 0, Callback = function(v) toolOffY = v end })
+	local function getMultiTpNames()
+		local names = {}
+		for i, item in ipairs(multiTeleportList) do
+			table.insert(names, string.format("#%d - %s", i, item.Name))
+		end
+		if #names == 0 then
+			table.insert(names, "Chưa có vị trí nào")
+		end
+		return names
+	end
 
-	EspFarGroup:AddSlider("MinNameFar", { Text = "Min Name Size Far", Default = 8, Min = 3, Max = 30, Rounding = 0, Callback = function(v) minNameFar = v end })
-	EspFarGroup:AddSlider("MaxNameFar", { Text = "Max Name Size Far", Default = 22, Min = 5, Max = 40, Rounding = 0, Callback = function(v) maxNameFar = v end })
-	EspFarGroup:AddSlider("MinHpFar", { Text = "Min Health% Size Far", Default = 8, Min = 3, Max = 30, Rounding = 0, Callback = function(v) minHpFar = v end })
-	EspFarGroup:AddSlider("MaxHpFar", { Text = "Max Health% Size Far", Default = 22, Min = 5, Max = 40, Rounding = 0, Callback = function(v) maxHpFar = v end })
-	EspFarGroup:AddSlider("MinDistFar", { Text = "Min Dist Size Far", Default = 8, Min = 3, Max = 30, Rounding = 0, Callback = function(v) minDistFar = v end })
-	EspFarGroup:AddSlider("MaxDistFar", { Text = "Max Dist Size Far", Default = 22, Min = 5, Max = 40, Rounding = 0, Callback = function(v) maxDistFar = v end })
-	EspFarGroup:AddSlider("MinToolFar", { Text = "Min Tool Size Far", Default = 8, Min = 3, Max = 30, Rounding = 0, Callback = function(v) minToolFar = v end })
-	EspFarGroup:AddSlider("MaxToolFar", { Text = "Max Tool Size Far", Default = 22, Min = 5, Max = 40, Rounding = 0, Callback = function(v) maxToolFar = v end })
+	MultiTpGroup:AddButton({
+		Text = "Add Current Position",
+		Func = function()
+			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				local pos = lp.Character.HumanoidRootPart.Position
+				local label = string.format("(%.0f, %.0f, %.0f)", pos.X, pos.Y, pos.Z)
+				table.insert(multiTeleportList, { Name = label, CFrame = lp.Character.HumanoidRootPart.CFrame })
+				selectedMultiTpIndex = #multiTeleportList
+				local names = getMultiTpNames()
+				if Options.MultiTpSelect and Options.MultiTpSelect.SetValues then
+					Options.MultiTpSelect:SetValues(names)
+					Options.MultiTpSelect:SetValue(names[selectedMultiTpIndex])
+				end
+				Library:Notify({ Title = "X-nT", Description = "Đã thêm vị trí #" .. #multiTeleportList, Time = 2.5 })
+			end
+		end
+	})
+	MultiTpGroup:AddDropdown("MultiTpSelect", {
+		Values = getMultiTpNames(),
+		Default = 1,
+		Multi = false,
+		Text = "Select Saved Position",
+		Callback = function(val)
+			local idx = tonumber(string.match(tostring(val), "^#(%d+)"))
+			if idx and multiTeleportList[idx] then
+				selectedMultiTpIndex = idx
+			end
+		end
+	})
+	MultiTpGroup:AddButton({
+		Text = "TP to Selected Position",
+		Func = function()
+			local entry = multiTeleportList[selectedMultiTpIndex]
+			if entry and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				lp.Character.HumanoidRootPart.CFrame = entry.CFrame
+			else
+				Library:Notify({ Title = "X-nT", Description = "Vị trí không hợp lệ!", Time = 2.5 })
+			end
+		end
+	})
+	MultiTpGroup:AddButton({
+		Text = "Delete Selected Position",
+		Func = function()
+			if multiTeleportList[selectedMultiTpIndex] then
+				table.remove(multiTeleportList, selectedMultiTpIndex)
+				selectedMultiTpIndex = math.clamp(selectedMultiTpIndex, 1, math.max(#multiTeleportList, 1))
+				local names = getMultiTpNames()
+				if Options.MultiTpSelect and Options.MultiTpSelect.SetValues then
+					Options.MultiTpSelect:SetValues(names)
+					if names[selectedMultiTpIndex] then
+						Options.MultiTpSelect:SetValue(names[selectedMultiTpIndex])
+					end
+				end
+			end
+		end
+	})
+
+	PartFloatGroup:AddButton({
+		Text = "Float",
+		Func = function()
+			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				savedFloatCFrame = lp.Character.HumanoidRootPart.CFrame
+				if floatPart then pcall(function() floatPart:Destroy() end) floatPart = nil end
+				floatPart = Instance.new("Part")
+				floatPart.Size = Vector3.new(floatSizeValue, 1, floatSizeValue)
+				floatPart.CFrame = savedFloatCFrame * CFrame.new(0, -3.5, 0)
+				floatPart.Anchored = true
+				floatPart.Transparency = floatTransValue
+				floatPart.Material = Enum.Material.SmoothPlastic
+				floatPart.Color = floatColorValue
+				floatPart.Parent = workspace
+				lp.Character.HumanoidRootPart.CFrame = savedFloatCFrame
+			end
+		end
+	})
+	PartFloatGroup:AddButton({
+		Text = "Delete Float",
+		Func = function()
+			savedFloatCFrame = nil
+			if floatPart then pcall(function() floatPart:Destroy() end) floatPart = nil end
+		end
+	})
+	PartFloatGroup:AddSlider("FloatSize", {
+		Text = "Float Size",
+		Default = 15,
+		Min = 5,
+		Max = 3667,
+		Rounding = 0,
+		Callback = function(value)
+			floatSizeValue = value
+			if floatPart and floatPart.Parent then floatPart.Size = Vector3.new(value, 1, value) end
+		end
+	})
+	PartFloatGroup:AddLabel("Float Color"):AddColorPicker("FloatColor", {
+		Default = floatColorValue,
+		Title = "Float Color",
+		Callback = function(color)
+			floatColorValue = color
+			if floatPart and floatPart.Parent then floatPart.Color = color end
+		end
+	})
+	PartFloatGroup:AddSlider("FloatTransparency", {
+		Text = "Float Transparency",
+		Default = 50,
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Callback = function(value)
+			floatTransValue = value / 100
+			if floatPart and floatPart.Parent then floatPart.Transparency = floatTransValue end
+		end
+	})
+
+	local yCoordLabel = YLockFloatGroup:AddLabel("Current Y: -- | Locked Y: None")
+	YLockFloatGroup:AddButton({
+		Text = "Save Current Y",
+		Func = function()
+			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				lockedYValue = lp.Character.HumanoidRootPart.Position.Y - 3.5
+				Library:Notify({ Title = "X-nT", Description = string.format("Đã lưu tọa độ Y: %.2f", lockedYValue), Time = 2.5 })
+			end
+		end
+	})
+	YLockFloatGroup:AddButton({
+		Text = "Enable Y-Lock",
+		Func = function()
+			if not lockedYValue and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				lockedYValue = lp.Character.HumanoidRootPart.Position.Y - 3.5
+			end
+			if lockedYValue then
+				yLockEnabled = true
+				if not yLockPart or not yLockPart.Parent then
+					yLockPart = Instance.new("Part")
+					yLockPart.Name = "XntYLockFloor"
+					yLockPart.Size = Vector3.new(24, 1, 24)
+					yLockPart.Anchored = true
+					yLockPart.Transparency = 0.75
+					yLockPart.Material = Enum.Material.SmoothPlastic
+					yLockPart.Color = Color3.fromRGB(0, 200, 255)
+					yLockPart.Parent = workspace
+				end
+				Library:Notify({ Title = "X-nT", Description = "Đã bật đi trên tọa độ Y đã lưu!", Time = 2.5 })
+			end
+		end
+	})
+	YLockFloatGroup:AddButton({
+		Text = "Delete Y-Lock",
+		Func = function()
+			yLockEnabled = false
+			lockedYValue = nil
+			if yLockPart then
+				pcall(function() yLockPart:Destroy() end)
+				yLockPart = nil
+			end
+			Library:Notify({ Title = "X-nT", Description = "Đã xóa Y-Lock!", Time = 2 })
+		end
+	})
 
 	local scriptsList = {
 		["ComboWick"] = "https://rawscripts.net/raw/Universal-Script-Combo-Wick-Cracked-92050",
@@ -378,27 +568,28 @@ local success, err = pcall(function()
 		["daccau"] = "https://raw.githubusercontent.com/Luongdaynetroi/ScriptTongHop/refs/heads/main/.lua",
 		["Onion13"] = "https://raw.githubusercontent.com/onion132005-bit/esponion.lua/refs/heads/main/onion13v9.lua",
 		["Cat hub"] = "https://raw.githubusercontent.com/PEMBALAP-F1-0/SC/refs/heads/main/ELEMENRT%20MAGIC%20ARENA",
-		["sword blox"] = "https://rawscripts.net/raw/Universal-Script-SwordBlox-39896",
+		["sword blox"] = "https://rawscripts.net/raw/Universal-Script-SwordBlox-39896"
 	}
-	local scriptKeys = {
-		"ComboWick", "Fake animation", "zzz hub", "Abusall", "Ringta (dead rail)",
-		"GAE FakeAnimation", "jujutsuer v2", "foxname", "7yd7 emote", "Auto piano",
-		"Spotlight v2", "TBO Real", "blackflash-chain", "Bear hub", "daccau",
-		"Onion13", "Cat hub", "sword blox",
-	}
+	local scriptKeys = { "ComboWick", "Fake animation", "zzz hub", "Abusall", "Ringta (dead rail)", "GAE FakeAnimation", "jujutsuer v2", "foxname", "7yd7 emote", "Auto piano", "Spotlight v2", "TBO Real", "blackflash-chain", "Bear hub", "daccau", "Onion13", "Cat hub", "sword blox" }
 	local selectedScriptLnk = scriptsList["ComboWick"]
 
 	HubGroup:AddDropdown("SelectScript", { Values = scriptKeys, Default = 1, Multi = false, Searchable = true, Text = "Select Script", Callback = function(value) selectedScriptLnk = scriptsList[value] or "" end })
-	HubGroup:AddButton({
-		Text = "Execute Script",
+	HubGroup:AddButton({ Text = "Execute Script", Func = function() if selectedScriptLnk ~= "" then task.spawn(function() loadstring(game:HttpGet(selectedScriptLnk, true))() end) end end })
+
+	OrbitGroup:AddToggle("EnableOrbit", { Text = "Enable Orbit", Default = false, Callback = function(value) OrbitEnabled = value end })
+	OrbitGroup:AddDropdown("OrbitTarget", { Values = getOtherPlayerNames(), Default = 1, Multi = false, Text = "Chọn người chơi", Callback = function(value) TargetPlayerName = value end })
+	OrbitGroup:AddButton({
+		Text = "Làm mới danh sách",
 		Func = function()
-			if selectedScriptLnk ~= "" then
-				task.spawn(function()
-					loadstring(game:HttpGet(selectedScriptLnk, true))()
-				end)
-			end
-		end,
+			local updatedList = getOtherPlayerNames()
+			Options.OrbitTarget:SetValues(updatedList)
+			if updatedList[1] then Options.OrbitTarget:SetValue(updatedList[1]) end
+		end
 	})
+	OrbitGroup:AddDropdown("OrbitMode", { Values = { "Normal", "Trên đầu", "Dưới chân", "Sau lưng" }, Default = 1, Multi = false, Text = "Chế độ Orbit", Callback = function(value) OrbitMode = value end })
+	OrbitGroup:AddDropdown("FrameSpinMode", { Values = { "Normal", "3 Frame", "4 Frame", "5 Frame" }, Default = 1, Multi = false, Text = "Frame Spin", Callback = function(value) frameSpinMode = value end })
+	OrbitGroup:AddSlider("OrbitDistance", { Text = "Khoảng cách", Default = 5, Min = 2, Max = 50, Rounding = 0, Callback = function(value) OrbitDistance = value end })
+	OrbitGroup:AddSlider("OrbitSpeed", { Text = "Tốc độ quay", Default = 2, Min = 1, Max = 67, Rounding = 0, Callback = function(value) OrbitSpeed = value end })
 
 	ToolGroup:AddButton({ Text = "F3X", Func = function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/infyiff/backup/main/f3x.lua"))() end) end })
 	ToolGroup:AddButton({
@@ -408,129 +599,14 @@ local success, err = pcall(function()
 			tool.Name, tool.RequiresHandle = "TP Tool", false
 			tool.Activated:Connect(function()
 				local mouse = lp:GetMouse()
-				if mouse.Target and lp.Character then
-					lp.Character:MoveTo(mouse.Hit.Position)
-				end
+				if mouse.Target and lp.Character then lp.Character:MoveTo(mouse.Hit.Position) end
 			end)
 			tool.Parent = lp:WaitForChild("Backpack")
-		end,
+		end
 	})
 	ToolGroup:AddButton({ Text = "Dark Dex v3", Func = function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/Babyhamsta/RBLX_Scripts/main/Universal/BypassedDarkDexV3.lua"))() end) end })
 	ToolGroup:AddButton({ Text = "Jerk Off", Func = function() task.spawn(function() loadstring(game:HttpGet("https://pastefy.app/wa3v2Vgm/raw"))() end) end })
 	ToolGroup:AddButton({ Text = "Telekinesis", Func = function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/7966/telekinesis/refs/heads/main/script.lua"))() end) end })
-
-	TeleportGroup:AddButton({
-		Text = "TP Position Saver",
-		Func = function()
-			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
-				savedTeleportCFrame = lp.Character.HumanoidRootPart.CFrame
-				pcall(function() Library:Notify({ Title = "X-nT", Description = "Đã lưu vị trí!", Time = 3 }) end)
-			end
-		end,
-	})
-	TeleportGroup:AddButton({
-		Text = "TP to Saved Position",
-		Func = function()
-			if savedTeleportCFrame and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
-				lp.Character.HumanoidRootPart.CFrame = savedTeleportCFrame
-			end
-		end,
-	})
-
-	FloatGroup:AddButton({
-		Text = "Float",
-		Func = function()
-			if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
-				savedFloatCFrame = lp.Character.HumanoidRootPart.CFrame
-				if floatPart then
-					pcall(function() floatPart:Destroy() end)
-					floatPart = nil
-				end
-				floatPart = Instance.new("Part")
-				floatPart.Size, floatPart.CFrame, floatPart.Anchored, floatPart.Transparency, floatPart.Material, floatPart.Color, floatPart.Parent =
-					Vector3.new(floatSizeValue, 1, floatSizeValue), savedFloatCFrame * CFrame.new(0, -3.5, 0), true,
-					floatTransValue, Enum.Material.SmoothPlastic, floatColorValue, workspace
-				lp.Character.HumanoidRootPart.CFrame = savedFloatCFrame
-			end
-		end,
-	})
-	FloatGroup:AddButton({
-		Text = "Delete Float",
-		Func = function()
-			savedFloatCFrame = nil
-			if floatPart then
-				pcall(function() floatPart:Destroy() end)
-				floatPart = nil
-			end
-		end,
-	})
-	FloatGroup:AddSlider("FloatSize", {
-		Text = "Float Size",
-		Default = 15,
-		Min = 5,
-		Max = 3667,
-		Rounding = 0,
-		Callback = function(value)
-			floatSizeValue = value
-			if floatPart and floatPart.Parent then
-				floatPart.Size = Vector3.new(value, 1, value)
-			end
-		end,
-	})
-	FloatGroup:AddLabel("Float Color", true):AddColorPicker("FloatColor", {
-		Default = floatColorValue,
-		Title = "Float Color",
-		Callback = function(color)
-			floatColorValue = color
-			if floatPart and floatPart.Parent then
-				floatPart.Color = color
-			end
-		end,
-	})
-	FloatGroup:AddSlider("FloatTransparency", {
-		Text = "Float Transparency",
-		Default = 50,
-		Min = 0,
-		Max = 100,
-		Rounding = 0,
-		Callback = function(value)
-			floatTransValue = value / 100
-			if floatPart and floatPart.Parent then
-				floatPart.Transparency = floatTransValue
-			end
-		end,
-	})
-
-	local function getPlayerNames()
-		local names = {}
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= lp then
-				table.insert(names, player.Name)
-			end
-		end
-		if #names == 0 then
-			table.insert(names, "Không có ai trong server")
-		end
-		return names
-	end
-
-	OrbitGroup:AddToggle("EnableOrbit", { Text = "Enable Orbit", Default = false, Callback = function(value) OrbitEnabled = value end })
-	OrbitGroup:AddDropdown("OrbitTarget", { Values = getPlayerNames(), Default = 1, Multi = false, Text = "Chọn người chơi", Callback = function(value) TargetPlayerName = value end })
-	OrbitGroup:AddButton({
-		Text = "Làm mới danh sách",
-		Func = function()
-			local updatedList = getPlayerNames()
-			pcall(function()
-				Options.OrbitTarget:SetValues(updatedList)
-				if updatedList[1] then
-					Options.OrbitTarget:SetValue(updatedList[1])
-				end
-			end)
-		end,
-	})
-	OrbitGroup:AddDropdown("OrbitMode", { Values = { "Normal", "Trên đầu", "Dưới chân", "Sau lưng" }, Default = 1, Multi = false, Text = "Chế độ Orbit", Callback = function(value) OrbitMode = value end })
-	OrbitGroup:AddSlider("OrbitDistance", { Text = "Khoảng cách", Default = 5, Min = 2, Max = 50, Rounding = 0, Callback = function(value) OrbitDistance = value end })
-	OrbitGroup:AddSlider("OrbitSpeed", { Text = "Tốc độ quay", Default = 2, Min = 1, Max = 36, Rounding = 0, Callback = function(value) OrbitSpeed = value end })
 
 	FixLagGroup:AddButton({
 		Text = "Delete VFX",
@@ -542,19 +618,21 @@ local success, err = pcall(function()
 					v:Destroy()
 				end
 			end
-		end,
+		end
 	})
 	FixLagGroup:AddButton({ Text = "Delete Shadow", Func = function() Lighting.GlobalShadows, Lighting.ShadowSoftness = false, 0 end })
 	FixLagGroup:AddButton({
 		Text = "Fix Lag",
 		Func = function()
 			for _, v in pairs(workspace:GetDescendants()) do
-				if v:IsA("BasePart") and not v:IsA("Terrain") then
-					v.Material, v.Reflectance = Enum.Material.SmoothPlastic, 0
-				end
+				if v:IsA("BasePart") and not v:IsA("Terrain") then v.Material, v.Reflectance = Enum.Material.SmoothPlastic, 0 end
 			end
-		end,
+		end
 	})
+
+	local infoPlayerLabel = PlayerInfoGroup:AddLabel("Loading player info...")
+	local infoStatusLabel = ScriptInfoGroup:AddLabel("Loading status...")
+	ScriptInfoGroup:AddLabel("Script: X-nT Hub\nUI Library: Obsidian\nCredit: X-nT & Contributors\nInfo Script: Multi-feature utility with custom ESP, separated Body/Head Hitbox, Dual TP & Float modes, Orbit & Frame Spin.")
 
 	SysGroup:AddToggle("AntiAFK", { Text = "Anti AFK", Default = false, Callback = function(state) antiAfk = state end })
 	local maxPlayersHop = 10
@@ -578,114 +656,26 @@ local success, err = pcall(function()
 					end
 				end
 			end)
-		end,
+		end
 	})
 	SysGroup:AddButton({
 		Text = "Rejoin Server",
 		Func = function()
 			local ts = game:GetService("TeleportService")
-			if #Players:GetPlayers() <= 1 then
-				ts:Teleport(game.PlaceId, lp)
-			else
-				ts:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp)
-			end
-		end,
+			if #Players:GetPlayers() <= 1 then ts:Teleport(game.PlaceId, lp) else ts:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp) end
+		end
 	})
-	pcall(function()
-		SysGroup:AddLabel("Menu bind", false):AddKeyPicker("MenuKeybind", { Default = "Insert", NoUI = true, Text = "Menu keybind" })
-		Library.ToggleKeybind = Options.MenuKeybind
-	end)
-	SysGroup:AddButton({ Text = "Unload", Func = function() pcall(function() Library:Unload() end) end })	local crossGui = Instance.new("ScreenGui")
-	crossGui.Name, crossGui.ResetOnSpawn, crossGui.Parent = "XntCrosshairGui", false, gethui()
-	local crossImg = Instance.new("ImageLabel")
-	crossImg.BackgroundTransparency, crossImg.AnchorPoint, crossImg.Size, crossImg.Parent =
-		1, Vector2.new(0.5, 0.5), UDim2.fromOffset(64, 64), crossGui
-
+	SysGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "Insert", NoUI = true, Text = "Menu keybind" })
+	Library.ToggleKeybind = Options.MenuKeybind
+	SysGroup:AddButton({ Text = "Unload", Func = function() Library:Unload() end })
 	local function create(ty, prop)
 		local obj = Drawing.new(ty)
-		for i, v in pairs(prop) do
-			obj[i] = v
-		end
+		for i, v in pairs(prop) do obj[i] = v end
 		return obj
 	end
 
-	local presetLines = {}
-	for i = 1, 36 do
-		presetLines[i] = create("Line", { Thickness = 2, Color = Color3.fromRGB(255, 0, 0), Visible = false, ZIndex = 4 })
-	end
-	local presetCircle = create("Circle", { Thickness = 2, Color = Color3.fromRGB(255, 0, 0), Filled = false, Visible = false, NumSides = 48, ZIndex = 4 })
-
-	local function hidePresetCrosshair()
-		for _, l in ipairs(presetLines) do
-			l.Visible = false
-		end
-		presetCircle.Visible = false
-	end
-
-	local function rotPt(cx, cy, dx, dy, rad)
-		local c, s = math.cos(rad), math.sin(rad)
-		return Vector2.new(cx + dx * c - dy * s, cy + dx * s + dy * c)
-	end
-
-	local function renderPresetCrosshair(cx, cy, rad)
-		hidePresetCrosshair()
-		local col = Color3.fromRGB(255, 0, 0)
-		local idx = 1
-		local function putLine(p1, p2)
-			local ln = presetLines[idx]
-			if ln then
-				ln.From, ln.To, ln.Color, ln.Visible = p1, p2, col, true
-				idx = idx + 1
-			end
-		end
-
-		if crossPreset == "Arc Ring" then
-			presetCircle.Position, presetCircle.Radius, presetCircle.Color, presetCircle.Visible = Vector2.new(cx, cy), 14, col, true
-			putLine(rotPt(cx, cy, 8, -8, rad), rotPt(cx, cy, 22, -22, rad))
-			putLine(rotPt(cx, cy, 22, -22, rad), rotPt(cx, cy, 30, -22, rad))
-			for k = 0, 7 do
-				local a1 = rad - 0.85 + k * 0.24
-				local a2 = a1 + 0.14
-				putLine(Vector2.new(cx + math.cos(a1) * 24, cy + math.sin(a1) * 24), Vector2.new(cx + math.cos(a2) * 24, cy + math.sin(a2) * 24))
-			end
-		elseif crossPreset == "Hex Grid" then
-			presetCircle.Position, presetCircle.Radius, presetCircle.Color, presetCircle.Visible = Vector2.new(cx, cy), 10, col, true
-			for k = 0, 5 do
-				local centerA = rad + k * (math.pi / 3)
-				local hx = cx + math.cos(centerA) * 22
-				local hy = cy + math.sin(centerA) * 22
-				local rHex = 8.5
-				for sIdx = 0, 5 do
-					local sa1 = centerA + sIdx * (math.pi / 3)
-					local sa2 = sa1 + (math.pi / 3)
-					putLine(Vector2.new(hx + math.cos(sa1) * rHex, hy + math.sin(sa1) * rHex), Vector2.new(hx + math.cos(sa2) * rHex, hy + math.sin(sa2) * rHex))
-				end
-			end
-		elseif crossPreset == "Triple Bar" then
-			for rIdx = -1, 1 do
-				local yOff = rIdx * 4.5
-				putLine(rotPt(cx, cy, -28, yOff, rad), rotPt(cx, cy, -7, yOff, rad))
-				putLine(rotPt(cx, cy, 7, yOff, rad), rotPt(cx, cy, 28, yOff, rad))
-			end
-		elseif crossPreset == "Bracket" then
-			putLine(rotPt(cx, cy, -20, 10, rad), rotPt(cx, cy, -8, 18, rad))
-			putLine(rotPt(cx, cy, -8, 18, rad), rotPt(cx, cy, 8, 18, rad))
-			putLine(rotPt(cx, cy, 8, 18, rad), rotPt(cx, cy, 20, 10, rad))
-			putLine(rotPt(cx, cy, -20, 10, rad), rotPt(cx, cy, -20, -14, rad))
-			putLine(rotPt(cx, cy, 20, 10, rad), rotPt(cx, cy, 20, -14, rad))
-		elseif crossPreset == "Slash Circle" then
-			presetCircle.Position, presetCircle.Radius, presetCircle.Color, presetCircle.Visible = Vector2.new(cx, cy), 18, col, true
-			putLine(rotPt(cx, cy, 7, -7, rad), rotPt(cx, cy, 17, -17, rad))
-			putLine(rotPt(cx, cy, 17, -17, rad), rotPt(cx, cy, 30, -17, rad))
-			putLine(rotPt(cx, cy, -7, 7, rad), rotPt(cx, cy, -17, 17, rad))
-			putLine(rotPt(cx, cy, -17, 17, rad), rotPt(cx, cy, -30, 17, rad))
-		end
-	end
-
 	local function isVisible(part, character)
-		if not espWall then
-			return true
-		end
+		if not espWall then return true end
 		local castParams = RaycastParams.new()
 		castParams.FilterDescendantsInstances, castParams.FilterType = { lp.Character, character, camera }, Enum.RaycastFilterType.Exclude
 		return workspace:Raycast(camera.CFrame.Position, (part.Position - camera.CFrame.Position), castParams) == nil
@@ -693,52 +683,56 @@ local success, err = pcall(function()
 
 	local fovCircle = create("Circle", { Thickness = 1, Color = Color3.fromRGB(255, 255, 255), Filled = false, Visible = false, NumSides = 64 })
 
-	local function drawSkeleton(char, lines, color)
+	local function drawSkeleton(char, lines, color, boxHeight)
 		if not espSkel then
-			for _, l in pairs(lines) do
-				l.Visible = false
-			end
+			for _, l in pairs(lines) do l.Visible = false end
 			return
 		end
 		local hum = char:FindFirstChildOfClass("Humanoid")
-		if not hum then
+		local hrp = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
+		if not hum then return end
+
+		if boxHeight < 38 and hrp then
+			for i, l in pairs(lines) do l.Visible = false end
+			local head = char:FindFirstChild("Head")
+			if head and lines[1] then
+				local pHead, visH = camera:WorldToViewportPoint(head.Position)
+				local pRoot, visR = camera:WorldToViewportPoint(hrp.Position)
+				local pFoot, visF = camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 2.5, 0))
+				if visH and visR then
+					lines[1].Visible, lines[1].From, lines[1].To, lines[1].Color = true, Vector2.new(pHead.X, pHead.Y), Vector2.new(pRoot.X, pRoot.Y), color
+				end
+				if visR and visF and lines[2] then
+					lines[2].Visible, lines[2].From, lines[2].To, lines[2].Color = true, Vector2.new(pRoot.X, pRoot.Y), Vector2.new(pFoot.X, pFoot.Y), color
+				end
+			end
 			return
 		end
-		local conns = (hum.RigType == Enum.HumanoidRigType.R15)
-				and {
-					{ "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" }, { "UpperTorso", "LeftUpperArm" },
-					{ "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" }, { "UpperTorso", "RightUpperArm" },
-					{ "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" }, { "LowerTorso", "LeftUpperLeg" },
-					{ "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" }, { "LowerTorso", "RightUpperLeg" },
-					{ "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" },
-				}
-			or {
-				{ "Head", "Torso" }, { "Torso", "Left Arm" }, { "Torso", "Right Arm" },
-				{ "Torso", "Left Leg" }, { "Torso", "Right Leg" },
-			}
+
+		local conns = (hum.RigType == Enum.HumanoidRigType.R15) and {
+			{ "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" }, { "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" },
+			{ "UpperTorso", "RightUpperArm" }, { "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" }, { "LowerTorso", "LeftUpperLeg" },
+			{ "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" }, { "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" }
+		} or { { "Head", "Torso" }, { "Torso", "Left Arm" }, { "Torso", "Right Arm" }, { "Torso", "Left Leg" }, { "Torso", "Right Leg" } }
+
 		for i, conn in pairs(conns) do
 			local p1, p2 = char:FindFirstChild(conn[1]), char:FindFirstChild(conn[2])
-			if p1 and p2 then
+			if p1 and p2 and lines[i] then
 				local pos1, vis1 = camera:WorldToViewportPoint(p1.Position)
 				local pos2, vis2 = camera:WorldToViewportPoint(p2.Position)
 				if vis1 and vis2 then
-					lines[i].Visible, lines[i].From, lines[i].To, lines[i].Color =
-						true, Vector2.new(pos1.X, pos1.Y), Vector2.new(pos2.X, pos2.Y), color
+					lines[i].Visible, lines[i].From, lines[i].To, lines[i].Color = true, Vector2.new(pos1.X, pos1.Y), Vector2.new(pos2.X, pos2.Y), color
 					continue
 				end
 			end
-			if lines[i] then
-				lines[i].Visible = false
-			end
+			if lines[i] then lines[i].Visible = false end
 		end
 	end
 
 	local function safeHide(t)
 		for _, v in pairs(t) do
 			if type(v) == "table" then
-				for _, s in pairs(v) do
-					pcall(function() s.Visible = false end)
-				end
+				for _, s in pairs(v) do pcall(function() s.Visible = false end) end
 			elseif typeof(v) == "Instance" and v:IsA("Highlight") then
 				v.Enabled = false
 			else
@@ -751,9 +745,7 @@ local success, err = pcall(function()
 		if espCache[plr] then
 			for _, v in pairs(espCache[plr]) do
 				if type(v) == "table" then
-					for _, l in pairs(v) do
-						pcall(function() l:Remove() end)
-					end
+					for _, l in pairs(v) do pcall(function() l:Remove() end) end
 				elseif typeof(v) == "Instance" then
 					pcall(function() v:Destroy() end)
 				else
@@ -765,12 +757,8 @@ local success, err = pcall(function()
 	end
 
 	local function addESP(plr)
-		if plr == lp then
-			return
-		end
-		if espCache[plr] then
-			removeESP(plr)
-		end
+		if plr == lp then return end
+		if espCache[plr] then removeESP(plr) end
 		local cache = {
 			box = create("Square", { Thickness = 1.5, Filled = false, Visible = false, ZIndex = 1 }),
 			tracer = create("Line", { Thickness = 1, Visible = false, ZIndex = 1 }),
@@ -779,337 +767,248 @@ local success, err = pcall(function()
 			hpText = create("Text", { Center = true, Outline = true, Size = 13, Visible = false, ZIndex = 3 }),
 			distText = create("Text", { Center = true, Outline = true, Size = 13, Visible = false, ZIndex = 3 }),
 			toolText = create("Text", { Center = true, Outline = true, Size = 13, Visible = false, ZIndex = 3 }),
+			toolImage = create("Image", { Visible = false, ZIndex = 3 }),
 			barOutline = create("Square", { Color = Color3.fromRGB(0, 0, 0), Filled = true, Visible = false, ZIndex = 1 }),
 			bar = create("Square", { Color = Color3.fromRGB(0, 255, 0), Filled = true, Visible = false, ZIndex = 2 }),
 			skelLines = {},
 			corners = {},
 			box3d = {},
-			highlight = nil,
+			highlight = nil
 		}
-		for i = 1, 15 do
-			cache.skelLines[i] = create("Line", { Thickness = 1.2, Visible = false, ZIndex = 1 })
-		end
-		for i = 1, 8 do
-			cache.corners[i] = create("Line", { Thickness = 1.5, Visible = false, ZIndex = 1 })
-		end
-		for i = 1, 24 do
-			cache.box3d[i] = create("Line", { Thickness = 1.5, Visible = false, ZIndex = 1 })
-		end
+		for i = 1, 15 do cache.skelLines[i] = create("Line", { Thickness = 1.2, Visible = false, ZIndex = 1 }) end
+		for i = 1, 8 do cache.corners[i] = create("Line", { Thickness = 1.5, Visible = false, ZIndex = 1 }) end
+		for i = 1, 12 do cache.box3d[i] = create("Line", { Thickness = 1.5, Visible = false, ZIndex = 1 }) end
 		espCache[plr] = cache
 	end
 
-	for _, p in pairs(Players:GetPlayers()) do
-		addESP(p)
-	end
+	for _, p in pairs(Players:GetPlayers()) do addESP(p) end
 	Players.PlayerAdded:Connect(addESP)
 	Players.PlayerRemoving:Connect(removeESP)
-
-	local crossSpinAngle = 0
-	local lastClockUpdate = 0
 	local renderConn, steppedConn, steppedConn2
-	renderConn = RunService.RenderStepped:Connect(function(deltaTime)
-		if os.clock() - lastClockUpdate >= 0.5 then
-			lastClockUpdate = os.clock()
-			pcall(function()
-				usageTimeLabel:SetText("Session Time: " .. formatElapsed(os.clock() - startClock))
-			end)
-		end
 
-		local screenCenterX, screenCenterY = camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2
-		local povX, povY = screenCenterX + povOffsetX, screenCenterY + povOffsetY
+	renderConn = RunService.RenderStepped:Connect(function(deltaTime)
+		local myChar = lp.Character
+		local myHRP = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso"))
+
+		if myHRP then
+			local curY = myHRP.Position.Y
+			local lockedStr = lockedYValue and string.format("%.2f", lockedYValue) or "None"
+			yCoordLabel:SetText(string.format("Current Y: %.2f | Locked Y: %s%s", curY, lockedStr, yLockEnabled and " [ON]" or ""))
+		end
+		if yLockEnabled and lockedYValue and myHRP then
+			if yLockPart and yLockPart.Parent then
+				yLockPart.CFrame = CFrame.new(myHRP.Position.X, lockedYValue, myHRP.Position.Z)
+			end
+			if myHRP.Position.Y < (lockedYValue + 3.4) then
+				myHRP.CFrame = CFrame.new(myHRP.Position.X, lockedYValue + 3.5, myHRP.Position.Z) * myHRP.CFrame.Rotation
+			end
+		end
 
 		if fovCircle then
 			fovCircle.Visible = aimShowPOV
 			if fovCircle.Visible then
-				fovCircle.Position, fovCircle.Radius = Vector2.new(povX, povY), aimFOVSize
+				fovCircle.Position, fovCircle.Radius = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2), aimFOVSize
 				fovCircle.Color = rainbowFOV and Color3.fromHSV((tick() % 4) / 4, 1, 1) or aimPOVColor
 			end
 		end
 
-		if crossEnabled then
-			if crossSpin then
-				crossSpinAngle = (crossSpinAngle + crossSpinSpeed * deltaTime) % (math.pi * 2)
-			else
-				crossSpinAngle = 0
-			end
-			if customCrossId ~= "" then
-				hidePresetCrosshair()
-				local imgId = customCrossId:match("^rbxassetid://") and customCrossId or ("rbxassetid://" .. customCrossId:gsub("%D", ""))
-				crossImg.Visible, crossImg.Image = true, imgId
-				crossImg.Position = UDim2.fromOffset(povX, povY)
-				crossImg.Rotation = math.deg(crossSpinAngle)
-			elseif crossPreset ~= "None" then
-				crossImg.Visible = false
-				renderPresetCrosshair(povX, povY, crossSpinAngle)
-			else
-				crossImg.Visible = false
-				hidePresetCrosshair()
-			end
-		else
-			crossImg.Visible = false
-			hidePresetCrosshair()
-		end
-
 		local currentTargetPart = nil
 		if aimbotEnabled then
-			local closestPlayer, shortestDistance, centerVec = nil, aimFOVSize, Vector2.new(screenCenterX, screenCenterY)
+			local closestPlayer, shortestDistance, mousePos = nil, aimFOVSize, Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 			for _, plr in pairs(Players:GetPlayers()) do
-				if plr ~= lp then
-					if aimTeam and plr.Team == lp.Team then
-						continue
-					end
-					if ignoreAimbotTeam ~= "None" and plr.Team and plr.Team.Name == ignoreAimbotTeam then
-						continue
-					end
+				if plr ~= lp and not excludedPlayers[plr.Name] then
+					if aimTeam and plr.Team == lp.Team then continue end
+					if ignoreAimbotTeam ~= "None" and plr.Team and plr.Team.Name == ignoreAimbotTeam then continue end
 					local char = plr.Character
 					local hum = char and char:FindFirstChildOfClass("Humanoid")
-					if aimDie and hum and hum.Health <= 0 then
-						continue
-					end
+					if aimDie and hum and hum.Health <= 0 then continue end
 					local part = char and char:FindFirstChild(aimPart)
 					if part then
 						local pos, onScreen = camera:WorldToViewportPoint(part.Position)
 						if onScreen then
 							if aimWall then
 								local castParams = RaycastParams.new()
-								castParams.FilterDescendantsInstances, castParams.FilterType =
-									{ lp.Character, char, camera }, Enum.RaycastFilterType.Exclude
-								if workspace:Raycast(camera.CFrame.Position, (part.Position - camera.CFrame.Position), castParams) then
-									continue
-								end
+								castParams.FilterDescendantsInstances, castParams.FilterType = { lp.Character, char, camera }, Enum.RaycastFilterType.Exclude
+								if workspace:Raycast(camera.CFrame.Position, (part.Position - camera.CFrame.Position), castParams) then continue end
 							end
-							local dist = (Vector2.new(pos.X, pos.Y) - centerVec).Magnitude
-							if dist < shortestDistance then
-								shortestDistance, closestPlayer, currentTargetPart = dist, plr, part
-							end
+							local dist = (Vector2.new(pos.X, pos.Y) - mousePos).Magnitude
+							if dist < shortestDistance then shortestDistance, closestPlayer, currentTargetPart = dist, plr, part end
 						end
 					end
 				end
 			end
 			if currentTargetPart and closestPlayer then
-				local targetPos = currentTargetPart.Position
-					+ (aimPrediction and (currentTargetPart.Velocity * ((aimPredictionScale / 100) * 0.18)) or Vector3.zero)
+				local targetPos = currentTargetPart.Position + (aimPrediction and (currentTargetPart.Velocity * ((aimPredictionScale / 100) * 0.18)) or Vector3.zero)
 				camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(camera.CFrame.Position, targetPos), aimSmooth)
 			end
 		end
 
 		pcall(function()
 			for part, _ in pairs(originalHitbox) do
-				if not part or not part.Parent then
-					originalHitbox[part] = nil
-				end
+				if not part or not part.Parent then originalHitbox[part] = nil end
 			end
 		end)
 
-		local myChar = lp.Character
-		local myHRP = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso"))
+		frameTickCounter = frameTickCounter + 1
+		local spinStepMultiplier = 1
+		if frameSpinMode == "3 Frame" then spinStepMultiplier = 3
+		elseif frameSpinMode == "4 Frame" then spinStepMultiplier = 4
+		elseif frameSpinMode == "5 Frame" then spinStepMultiplier = 5 end
 
-		if OrbitEnabled and TargetPlayerName ~= "" and TargetPlayerName ~= "Không có ai trong server" and myHRP then
+		if OrbitEnabled and TargetPlayerName ~= "" and TargetPlayerName ~= "Không có ai trong server" and myHRP and myChar then
 			for _, part in ipairs(myChar:GetDescendants()) do
-				if part:IsA("BasePart") and part.CanCollide then
-					part.CanCollide = false
-				end
+				if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
 			end
 			myHRP.AssemblyLinearVelocity, myHRP.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 			local targetPlayer = Players:FindFirstChild(TargetPlayerName)
 			if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
 				local targetRoot = targetPlayer.Character.HumanoidRootPart
+				local activeSpeed = OrbitSpeed * spinStepMultiplier
 				if OrbitMode == "Normal" then
-					currentAngle = currentAngle + (OrbitSpeed * deltaTime)
-					myHRP.CFrame = CFrame.new(
-						targetRoot.Position + Vector3.new(math.cos(currentAngle) * OrbitDistance, 0, math.sin(currentAngle) * OrbitDistance),
-						targetRoot.Position
-					)
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
+					local orbitPos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * OrbitDistance, 0, math.sin(currentAngle) * OrbitDistance)
+					myHRP.CFrame = CFrame.lookAt(orbitPos, targetRoot.Position)
 				elseif OrbitMode == "Trên đầu" then
-					myHRP.CFrame = CFrame.lookAt(targetRoot.Position + Vector3.new(0, OrbitDistance, 0), targetRoot.Position)
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
+					local abovePos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * 0.6, OrbitDistance, math.sin(currentAngle) * 0.6)
+					myHRP.CFrame = CFrame.lookAt(abovePos, targetRoot.Position)
 				elseif OrbitMode == "Dưới chân" then
-					myHRP.CFrame = CFrame.lookAt(targetRoot.Position + Vector3.new(0, -OrbitDistance, 0), targetRoot.Position)
+					currentAngle = currentAngle + (activeSpeed * deltaTime)
+					local belowPos = targetRoot.Position + Vector3.new(math.cos(currentAngle) * 0.6, -OrbitDistance, math.sin(currentAngle) * 0.6)
+					myHRP.CFrame = CFrame.lookAt(belowPos, targetRoot.Position)
 				elseif OrbitMode == "Sau lưng" then
-					myHRP.CFrame = targetRoot.CFrame * CFrame.new(0, 0, OrbitDistance)
+					local backPos = (targetRoot.CFrame * CFrame.new(0, 0, OrbitDistance)).Position
+					myHRP.CFrame = CFrame.lookAt(backPos, targetRoot.Position)
 				end
 			end
 		end
 
 		for plr, esp in pairs(espCache) do
 			local successLoop = pcall(function()
-				if espTeam and plr.Team == lp.Team then
-					safeHide(esp)
-					return
-				end
-				if ignoreEspTeam ~= "None" and plr.Team and plr.Team.Name == ignoreEspTeam then
-					safeHide(esp)
-					return
-				end
+				local isExcluded = excludedPlayers[plr.Name] == true
+				if espTeam and plr.Team == lp.Team then safeHide(esp) return end
+				if ignoreEspTeam ~= "None" and plr.Team and plr.Team.Name == ignoreEspTeam then safeHide(esp) return end
+
 				local char = plr.Character
 				local hrp = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso"))
 				local head, hum = char and char:FindFirstChild("Head"), char and char:FindFirstChildOfClass("Humanoid")
+
+				local teamAllowed = (not hitTeam or plr.Team ~= lp.Team) and (ignoreHitboxTeam == "None" or not plr.Team or plr.Team.Name ~= ignoreHitboxTeam)
+				local aliveAllowed = hum and hum.Health > 0
+
 				if hrp then
-					local part = char:FindFirstChild(hitPart)
-					if part then
-						local shouldHitbox = hitbox and hum and hum.Health > 0 and (not hitTeam or plr.Team ~= lp.Team)
-						if ignoreHitboxTeam ~= "None" and plr.Team and plr.Team.Name == ignoreHitboxTeam then
-							shouldHitbox = false
+					local shouldBody = bodyHitboxEnabled and not isExcluded and aliveAllowed and teamAllowed
+					if shouldBody then
+						if not originalHitbox[hrp] then
+							originalHitbox[hrp] = { s = hrp.Size, t = hrp.Transparency, c = hrp.CanCollide }
 						end
-						if shouldHitbox then
-							if not originalHitbox[part] then
-								originalHitbox[part] = { s = part.Size, t = part.Transparency, c = part.CanCollide }
-							end
-							part.Size, part.Transparency, part.CanCollide = Vector3.new(hitSize, hitSize, hitSize), hitTrans, false
-						elseif originalHitbox[part] then
-							part.Size, part.Transparency, part.CanCollide =
-								originalHitbox[part].s, originalHitbox[part].t, originalHitbox[part].c
-							originalHitbox[part] = nil
-						end
+						hrp.Size, hrp.Transparency, hrp.CanCollide = Vector3.new(bodyHitSize, bodyHitSize, bodyHitSize), bodyHitTrans, false
+					elseif originalHitbox[hrp] then
+						hrp.Size, hrp.Transparency, hrp.CanCollide = originalHitbox[hrp].s, originalHitbox[hrp].t, originalHitbox[hrp].c
+						originalHitbox[hrp] = nil
 					end
 				end
+
+				if head and head:IsA("BasePart") then
+					local shouldHead = headHitboxEnabled and not isExcluded and aliveAllowed and teamAllowed
+					if shouldHead then
+						if not originalHitbox[head] then
+							originalHitbox[head] = { s = head.Size, t = head.Transparency, c = head.CanCollide }
+						end
+						head.Size, head.Transparency, head.CanCollide = Vector3.new(headHitSize, headHitSize, headHitSize), headHitTrans, false
+					elseif originalHitbox[head] then
+						head.Size, head.Transparency, head.CanCollide = originalHitbox[head].s, originalHitbox[head].t, originalHitbox[head].c
+						originalHitbox[head] = nil
+					end
+				end
+
 				if char and char:IsDescendantOf(workspace) and hrp and hum and head and hum.Health > 0 and myHRP then
 					local currentDist = (hrp.Position - myHRP.Position).Magnitude
-					if currentDist > maxConfigDist then
-						safeHide(esp)
-						return
-					end
+					if currentDist > maxConfigDist then safeHide(esp) return end
+
 					if espChams or espHighlight then
 						if not esp.highlight or esp.highlight.Parent == nil then
 							esp.highlight = Instance.new("Highlight")
 							esp.highlight.Name, esp.highlight.Parent = "XntHighlight", gethui()
 						end
 						esp.highlight.Adornee, esp.highlight.Enabled = char, true
-						esp.highlight.FillColor, esp.highlight.FillTransparency =
-							espColors.ChamsFill, espChams and chamsFillTransparency or 1
-						esp.highlight.OutlineColor, esp.highlight.OutlineTransparency =
-							espColors.ChamsOutline, espHighlight and chamsOutlineTransparency or 1
+						esp.highlight.FillColor, esp.highlight.FillTransparency = espColors.ChamsFill, espChams and chamsFillTransparency or 1
+						esp.highlight.OutlineColor, esp.highlight.OutlineTransparency = espColors.ChamsOutline, espHighlight and chamsOutlineTransparency or 1
 					elseif esp.highlight then
 						esp.highlight.Enabled = false
 					end
+
 					local pos, onScreen = camera:WorldToViewportPoint(hrp.Position)
 					if onScreen then
-						local topScreen, bottomScreen =
-							camera:WorldToViewportPoint(hrp.Position + camera.CFrame.UpVector * 3.5),
-							camera:WorldToViewportPoint(hrp.Position - camera.CFrame.UpVector * 3.5)
-						if topScreen.Z <= 0 or bottomScreen.Z <= 0 then
-							safeHide(esp)
-							return
-						end
+						local topScreen, bottomScreen = camera:WorldToViewportPoint(hrp.Position + camera.CFrame.UpVector * 3.5), camera:WorldToViewportPoint(hrp.Position - camera.CFrame.UpVector * 3.5)
+						if topScreen.Z <= 0 or bottomScreen.Z <= 0 then safeHide(esp) return end
+
 						local h = math.max(math.abs(topScreen.Y - bottomScreen.Y), espMinBoxSizeFar)
-						if h > camera.ViewportSize.Y * 1.5 or h < 2 then
-							safeHide(esp)
-							return
-						end
-						local w, mainCol = h / 1.35, (espTeamColor and plr.Team) and plr.TeamColor.Color or espColors.Box
+						if h > camera.ViewportSize.Y * 1.5 or h < 2 then safeHide(esp) return end
+
+						local w = math.max(h / 1.35, espMinBoxSizeFar / 1.35)
+						local centerX = pos.X
+						local boxTopY = pos.Y - h / 2
+						local boxBottomY = pos.Y + h / 2
+						local mainCol = (espTeamColor and plr.Team) and plr.TeamColor.Color or espColors.Box
 						local skelColor = espWall and (isVisible(hrp, char) and espColorVisible or espColorInvisible) or mainCol
 
-						local distRatio = math.clamp(currentDist / math.max(maxConfigDist, 1), 0, 1)
-						local function farSize(minV, maxV)
-							local base = minV + (maxV - minV) * (1 - distRatio)
-							return math.clamp(math.floor(base + (textMaxSizeSetting - 13) * 0.5), 3, 50)
-						end
+						esp.name.Size, esp.hpText.Size, esp.toolText.Size, esp.distText.Size =
+							textMaxSizeSetting, textMaxSizeSetting, textMaxSizeSetting, textMaxSizeSetting
 
-						esp.name.Size = farSize(minNameFar, maxNameFar)
-						esp.hpText.Size = farSize(minHpFar, maxHpFar)
-						esp.distText.Size = farSize(minDistFar, maxDistFar)
-						esp.toolText.Size = farSize(minToolFar, maxToolFar)
-
-						for _, l in pairs(esp.corners) do
-							l.Visible = false
-						end
-						for _, l in pairs(esp.box3d) do
-							l.Visible = false
-						end
+						for _, l in pairs(esp.corners) do l.Visible = false end
+						for _, l in pairs(esp.box3d) do l.Visible = false end
 						esp.box.Visible = false
 
 						if espBox then
 							if boxStyleSetting == "2D" then
 								esp.box.Size, esp.box.Position, esp.box.Color, esp.box.Visible =
-									Vector2.new(w, h), Vector2.new(pos.X - w / 2, pos.Y - h / 2), mainCol, true
+									Vector2.new(w, h), Vector2.new(centerX - w / 2, boxTopY), mainCol, true
 							elseif boxStyleSetting == "Corner" then
-								local tl, tr, bl, br, cLen =
-									Vector2.new(pos.X - w / 2, pos.Y - h / 2), Vector2.new(pos.X + w / 2, pos.Y - h / 2),
-									Vector2.new(pos.X - w / 2, pos.Y + h / 2), Vector2.new(pos.X + w / 2, pos.Y + h / 2), w / 4
-								local segs = {
-									{ tl, Vector2.new(tl.X + cLen, tl.Y) }, { tl, Vector2.new(tl.X, tl.Y + cLen) },
-									{ tr, Vector2.new(tr.X - cLen, tr.Y) }, { tr, Vector2.new(tr.X, tr.Y + cLen) },
-									{ bl, Vector2.new(bl.X + cLen, bl.Y) }, { bl, Vector2.new(bl.X, bl.Y - cLen) },
-									{ br, Vector2.new(br.X - cLen, br.Y) }, { br, Vector2.new(br.X, br.Y - cLen) },
-								}
-								for i, s in ipairs(segs) do
-									esp.corners[i].From, esp.corners[i].To, esp.corners[i].Color, esp.corners[i].Visible =
-										s[1], s[2], mainCol, true
-								end
+								local tl, tr, bl, br =
+									Vector2.new(centerX - w / 2, boxTopY),
+									Vector2.new(centerX + w / 2, boxTopY),
+									Vector2.new(centerX - w / 2, boxBottomY),
+									Vector2.new(centerX + w / 2, boxBottomY)
+								local cLen = w / 4
+								esp.corners[1].From, esp.corners[1].To, esp.corners[1].Color, esp.corners[1].Visible = tl, Vector2.new(tl.X + cLen, tl.Y), mainCol, true
+								esp.corners[2].From, esp.corners[2].To, esp.corners[2].Color, esp.corners[2].Visible = tl, Vector2.new(tl.X, tl.Y + cLen), mainCol, true
+								esp.corners[3].From, esp.corners[3].To, esp.corners[3].Color, esp.corners[3].Visible = tr, Vector2.new(tr.X - cLen, tr.Y), mainCol, true
+								esp.corners[4].From, esp.corners[4].To, esp.corners[4].Color, esp.corners[4].Visible = tr, Vector2.new(tr.X, tr.Y + cLen), mainCol, true
+								esp.corners[5].From, esp.corners[5].To, esp.corners[5].Color, esp.corners[5].Visible = bl, Vector2.new(bl.X + cLen, bl.Y), mainCol, true
+								esp.corners[6].From, esp.corners[6].To, esp.corners[6].Color, esp.corners[6].Visible = bl, Vector2.new(bl.X, bl.Y - cLen), mainCol, true
+								esp.corners[7].From, esp.corners[7].To, esp.corners[7].Color, esp.corners[7].Visible = br, Vector2.new(br.X - cLen, br.Y), mainCol, true
+								esp.corners[8].From, esp.corners[8].To, esp.corners[8].Color, esp.corners[8].Visible = br, Vector2.new(br.X, br.Y - cLen), mainCol, true
 							elseif boxStyleSetting == "3D" then
 								local size, cf = Vector3.new(2, 3, 2), hrp.CFrame
-								local v3 = {
-									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, size.Y, -size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(size.X, size.Y, -size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(size.X, size.Y, size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, size.Y, size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, -size.Y, -size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(size.X, -size.Y, -size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(size.X, -size.Y, size.Z)).Position),
-									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, -size.Y, size.Z)).Position),
+								local vertices = {
+									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, size.Y, -size.Z)).Position), camera:WorldToViewportPoint((cf * CFrame.new(size.X, size.Y, -size.Z)).Position),
+									camera:WorldToViewportPoint((cf * CFrame.new(size.X, size.Y, size.Z)).Position), camera:WorldToViewportPoint((cf * CFrame.new(-size.X, size.Y, size.Z)).Position),
+									camera:WorldToViewportPoint((cf * CFrame.new(-size.X, -size.Y, -size.Z)).Position), camera:WorldToViewportPoint((cf * CFrame.new(size.X, -size.Y, -size.Z)).Position),
+									camera:WorldToViewportPoint((cf * CFrame.new(size.X, -size.Y, size.Z)).Position), camera:WorldToViewportPoint((cf * CFrame.new(-size.X, -size.Y, size.Z)).Position)
 								}
-								local edges = {
-									{ 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 }, { 5, 6 }, { 6, 7 },
-									{ 7, 8 }, { 8, 5 }, { 1, 5 }, { 2, 6 }, { 3, 7 }, { 4, 8 },
-								}
-								for idx, e in ipairs(edges) do
-									local a, b = v3[e[1]], v3[e[2]]
-									if a.Z > 0 and b.Z > 0 then
-										esp.box3d[idx].From, esp.box3d[idx].To, esp.box3d[idx].Color, esp.box3d[idx].Visible =
-											Vector2.new(a.X, a.Y), Vector2.new(b.X, b.Y), mainCol, true
-									end
-								end
-							elseif boxStyleSetting == "3D Corner" then
-								local size, cf = Vector3.new(2, 3, 2), hrp.CFrame
-								local corners3D = {
-									cf * CFrame.new(-size.X, size.Y, -size.Z), cf * CFrame.new(size.X, size.Y, -size.Z),
-									cf * CFrame.new(size.X, size.Y, size.Z), cf * CFrame.new(-size.X, size.Y, size.Z),
-									cf * CFrame.new(-size.X, -size.Y, -size.Z), cf * CFrame.new(size.X, -size.Y, -size.Z),
-									cf * CFrame.new(size.X, -size.Y, size.Z), cf * CFrame.new(-size.X, -size.Y, size.Z),
-								}
-								local neighbors = {
-									{ 2, 4, 5 }, { 1, 3, 6 }, { 2, 4, 7 }, { 1, 3, 8 },
-									{ 6, 8, 1 }, { 5, 7, 2 }, { 6, 8, 3 }, { 5, 7, 4 },
-								}
-								local lineIdx = 1
-								for cIdx = 1, 8 do
-									local originCF = corners3D[cIdx]
-									local p0, v0 = camera:WorldToViewportPoint(originCF.Position)
-									if v0 then
-										for _, nIdx in ipairs(neighbors[cIdx]) do
-											local armPos = originCF.Position:Lerp(corners3D[nIdx].Position, 0.25)
-											local p1, v1 = camera:WorldToViewportPoint(armPos)
-											if v1 and esp.box3d[lineIdx] then
-												esp.box3d[lineIdx].From, esp.box3d[lineIdx].To, esp.box3d[lineIdx].Color, esp.box3d[lineIdx].Visible =
-													Vector2.new(p0.X, p0.Y), Vector2.new(p1.X, p1.Y), mainCol, true
-											end
-											lineIdx = lineIdx + 1
-										end
-									else
-										lineIdx = lineIdx + 3
+								local linesIdx = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 }, { 5, 6 }, { 6, 7 }, { 7, 8 }, { 8, 5 }, { 1, 5 }, { 2, 6 }, { 3, 7 }, { 4, 8 } }
+								for idx, edge in pairs(linesIdx) do
+									local p1, p2 = vertices[edge[1]], vertices[edge[2]]
+									if p1.Z > 0 and p2.Z > 0 then
+										esp.box3d[idx].From, esp.box3d[idx].To, esp.box3d[idx].Color, esp.box3d[idx].Visible = Vector2.new(p1.X, p1.Y), Vector2.new(p2.X, p2.Y), mainCol, true
 									end
 								end
 							end
 						end
 
-						local startVector = Vector2.new(screenCenterX, camera.ViewportSize.Y)
-						if trackerPosSetting == "top" then
-							startVector = Vector2.new(screenCenterX, 0)
-						elseif trackerPosSetting == "center" then
-							startVector = Vector2.new(screenCenterX, screenCenterY)
-						elseif trackerPosSetting == "mouse" then
-							local mPos = UIS:GetMouseLocation()
-							startVector = Vector2.new(mPos.X, mPos.Y)
-						end
-						esp.tracer.Visible, esp.tracer.From, esp.tracer.To, esp.tracer.Color =
-							espTracer, startVector, Vector2.new(pos.X, pos.Y), espColors.Tracker
+						local startVector = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y)
+						if trackerPosSetting == "top" then startVector = Vector2.new(camera.ViewportSize.X / 2, 0)
+						elseif trackerPosSetting == "center" then startVector = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+						elseif trackerPosSetting == "mouse" then local mPos = UIS:GetMouseLocation() startVector = Vector2.new(mPos.X, mPos.Y) end
+						esp.tracer.Visible, esp.tracer.From, esp.tracer.To, esp.tracer.Color = espTracer, startVector, Vector2.new(centerX, pos.Y), espColors.Tracker
 
 						if showView then
 							local lookAt = head.Position + (head.CFrame.LookVector * viewLengthSetting)
 							local lookV, lookO = camera:WorldToViewportPoint(lookAt)
 							if head.Position and lookAt and lookO then
 								local headPos = camera:WorldToViewportPoint(head.Position)
-								esp.viewLine.Visible, esp.viewLine.From, esp.viewLine.To, esp.viewLine.Color =
-									true, Vector2.new(headPos.X, headPos.Y), Vector2.new(lookV.X, lookV.Y), espColors.View
+								esp.viewLine.Visible, esp.viewLine.From, esp.viewLine.To, esp.viewLine.Color = true, Vector2.new(headPos.X, headPos.Y), Vector2.new(lookV.X, lookV.Y), espColors.View
 							else
 								esp.viewLine.Visible = false
 							end
@@ -1117,102 +1016,131 @@ local success, err = pcall(function()
 							esp.viewLine.Visible = false
 						end
 
-						drawSkeleton(char, esp.skelLines, skelColor)
+						drawSkeleton(char, esp.skelLines, skelColor, h)
 
-						if espMode == "Mode 2" then
-							esp.name.Visible, esp.name.Text, esp.name.Color =
-								espName or espHP,
-								(espName and plr.Name or "")
-									.. ((espName and espHP) and " | " or "")
-									.. (espHP and (math.floor(hum.Health) .. " HP") or ""),
-								espColors.Name
-							esp.name.Position = Vector2.new(pos.X + nameOffX, pos.Y - h / 2 - espSpacing + nameOffY)
-							esp.hpText.Visible = false
-							if espBar then
-								local ratio = math.clamp(hum.Health / math.max(hum.MaxHealth, 100), 0, 1)
-								local barW = math.clamp(w * 0.85, minBarFar, maxBarFar)
-								local barH = math.max(barThicknessSetting, 2)
-								local bx, by = pos.X - barW / 2 + nameOffX, pos.Y - h / 2 - espSpacing + esp.name.Size + 4 + nameOffY
-								esp.barOutline.Position, esp.barOutline.Size, esp.barOutline.Visible =
-									Vector2.new(bx - 1, by - 1), Vector2.new(barW + 2, barH + 2), true
-								esp.bar.Position, esp.bar.Size, esp.bar.Color, esp.bar.Visible =
-									Vector2.new(bx, by), Vector2.new(math.max(barW * ratio, 1), barH), espColors.Healthbar, true
-							else
-								esp.barOutline.Visible, esp.bar.Visible = false, false
+						local topOffset = 0
+						local bottomOffset = 0
+						if espBar then
+							local maxH = (hum.MaxHealth > 0) and hum.MaxHealth or 100
+							local ratio = math.clamp(hum.Health / maxH, 0, 1)
+							local barColor = (espColors.Healthbar == Color3.fromRGB(0, 255, 0)) and Color3.fromHSV(ratio * 0.33, 1, 1) or espColors.Healthbar
+							local pad = math.clamp(w * 0.08, 3, 8)
+							local thick = math.max(healthbarThickness, 1)
+
+							if healthbarPosSetting == "Left" then
+								local bx = centerX - (w / 2) - pad - thick
+								local by = boxTopY
+								esp.barOutline.Position = Vector2.new(bx - 1, by - 1)
+								esp.barOutline.Size = Vector2.new(thick + 2, h + 2)
+								esp.barOutline.Visible = true
+								local fillH = math.max(h * ratio, 1)
+								esp.bar.Position = Vector2.new(bx, by + (h - fillH))
+								esp.bar.Size = Vector2.new(thick, fillH)
+								esp.bar.Color = barColor
+								esp.bar.Visible = true
+							elseif healthbarPosSetting == "Right" then
+								local bx = centerX + (w / 2) + pad
+								local by = boxTopY
+								esp.barOutline.Position = Vector2.new(bx - 1, by - 1)
+								esp.barOutline.Size = Vector2.new(thick + 2, h + 2)
+								esp.barOutline.Visible = true
+								local fillH = math.max(h * ratio, 1)
+								esp.bar.Position = Vector2.new(bx, by + (h - fillH))
+								esp.bar.Size = Vector2.new(thick, fillH)
+								esp.bar.Color = barColor
+								esp.bar.Visible = true
+							elseif healthbarPosSetting == "Top" then
+								local bx = centerX - (w / 2)
+								local by = boxTopY - pad - thick
+								esp.barOutline.Position = Vector2.new(bx - 1, by - 1)
+								esp.barOutline.Size = Vector2.new(w + 2, thick + 2)
+								esp.barOutline.Visible = true
+								local fillW = math.max(w * ratio, 1)
+								esp.bar.Position = Vector2.new(bx, by)
+								esp.bar.Size = Vector2.new(fillW, thick)
+								esp.bar.Color = barColor
+								esp.bar.Visible = true
+								topOffset = thick + pad + 2
+							elseif healthbarPosSetting == "Bottom" then
+								local bx = centerX - (w / 2)
+								local by = boxBottomY + pad
+								esp.barOutline.Position = Vector2.new(bx - 1, by - 1)
+								esp.barOutline.Size = Vector2.new(w + 2, thick + 2)
+								esp.barOutline.Visible = true
+								local fillW = math.max(w * ratio, 1)
+								esp.bar.Position = Vector2.new(bx, by)
+								esp.bar.Size = Vector2.new(fillW, thick)
+								esp.bar.Color = barColor
+								esp.bar.Visible = true
+								bottomOffset = thick + pad + 2
 							end
-							esp.toolText.Visible, esp.toolText.Text, esp.toolText.Position, esp.toolText.Color =
-								espTool,
-								(char:FindFirstChildOfClass("Tool") and char:FindFirstChildOfClass("Tool").Name or "None"),
-								Vector2.new(pos.X + toolOffX, pos.Y + h / 2 + 2 + toolOffY),
-								espColors.Tool
-							esp.distText.Visible, esp.distText.Text, esp.distText.Position, esp.distText.Color =
-								espDist,
-								math.floor(currentDist) .. "m",
-								Vector2.new(pos.X + distOffX, pos.Y + h / 2 + 2 + espSpacing + distOffY),
-								espColors.Distance
 						else
-							local counters = { Top = 0, Bottom = 0, Left = 0, Right = 0 }
-							local function placeText(side, ox, oy)
-								local c = counters[side]
-								counters[side] = c + 1
-								local step = c * espSpacing
-								if side == "Top" then
-									return Vector2.new(pos.X + ox, pos.Y - h / 2 - espSpacing - step + oy)
-								elseif side == "Bottom" then
-									return Vector2.new(pos.X + ox, pos.Y + h / 2 + 2 + step + oy)
-								elseif side == "Left" then
-									return Vector2.new(pos.X - w / 2 - 24 - step + ox, pos.Y + oy)
-								else
-									return Vector2.new(pos.X + w / 2 + 24 + step + ox, pos.Y + oy)
+							esp.barOutline.Visible, esp.bar.Visible = false, false
+						end
+
+						local lineStep = textMaxSizeSetting + 2
+						local curTopY = boxTopY - topOffset - lineStep
+						esp.name.Visible = espName
+						if espName then
+							esp.name.Text = plr.Name
+							esp.name.Position = Vector2.new(centerX, curTopY)
+							esp.name.Color = espColors.Name
+							curTopY = curTopY - lineStep
+						end
+
+						esp.hpText.Visible = espHP
+						if espHP then
+							esp.hpText.Text = formatMetricValue(hum.Health, "%")
+							esp.hpText.Position = Vector2.new(centerX, curTopY)
+							esp.hpText.Color = espColors.HP
+						end
+
+						local curBotY = boxBottomY + bottomOffset + 2
+						local equippedTool = char:FindFirstChildOfClass("Tool")
+						esp.toolText.Visible = false
+						esp.toolImage.Visible = false
+
+						if espTool then
+							local rawToolName = equippedTool and equippedTool.Name or "None"
+							if toolDisplayMode == "Mode 2: Full Name" then
+								esp.toolText.Text = rawToolName
+								esp.toolText.Position = Vector2.new(centerX, curBotY)
+								esp.toolText.Color = espColors.Tool
+								esp.toolText.Visible = true
+								curBotY = curBotY + lineStep
+							elseif toolDisplayMode == "Mode 3: Item Image" then
+								local iconAsset = getToolIconId(equippedTool)
+								if iconAsset then
+									pcall(function()
+										esp.toolImage.Data = game:HttpGet(iconAsset)
+										local imgSize = math.clamp(textMaxSizeSetting + 6, 14, 28)
+										esp.toolImage.Size = Vector2.new(imgSize, imgSize)
+										esp.toolImage.Position = Vector2.new(centerX - imgSize / 2, curBotY)
+										esp.toolImage.Visible = true
+										curBotY = curBotY + imgSize + 2
+									end)
 								end
-							end
-							esp.name.Visible, esp.name.Text, esp.name.Color = espName, plr.Name, espColors.Name
-							if espName then
-								esp.name.Position = placeText(espNamePos, nameOffX, nameOffY)
-							end
-							esp.hpText.Visible, esp.hpText.Text, esp.hpText.Color =
-								espHP, math.floor(hum.Health) .. "%", espColors.HP
-							if espHP then
-								esp.hpText.Position = placeText(espHpPos, hpOffX, hpOffY)
-							end
-							esp.toolText.Visible, esp.toolText.Text, esp.toolText.Color =
-								espTool,
-								(char:FindFirstChildOfClass("Tool") and char:FindFirstChildOfClass("Tool").Name or "None"),
-								espColors.Tool
-							if espTool then
-								esp.toolText.Position = placeText(espToolPos, toolOffX, toolOffY)
-							end
-							esp.distText.Visible, esp.distText.Text, esp.distText.Color =
-								espDist, math.floor(currentDist) .. "m", espColors.Distance
-							if espDist then
-								esp.distText.Position = placeText(espDistPos, distOffX, distOffY)
-							end
-							if espBar then
-								local ratio, th = math.clamp(hum.Health / math.max(hum.MaxHealth, 100), 0, 1), math.max(barThicknessSetting, 1)
-								local barColor = (espColors.Healthbar == Color3.fromRGB(0, 255, 0))
-										and Color3.fromHSV(ratio * 0.33, 1, 1)
-									or espColors.Healthbar
-								if barPosSetting == "Left" or barPosSetting == "Right" then
-									local bh = math.clamp(h, minBarFar, maxBarFar)
-									local bx = (barPosSetting == "Left") and (pos.X - w / 2 - th - 5) or (pos.X + w / 2 + 5)
-									local by = pos.Y - bh / 2
-									esp.barOutline.Position, esp.barOutline.Size, esp.barOutline.Visible =
-										Vector2.new(bx - 1, by - 1), Vector2.new(th + 2, bh + 2), true
-									local dyH = bh * ratio
-									esp.bar.Position, esp.bar.Size, esp.bar.Color, esp.bar.Visible =
-										Vector2.new(bx, by + (bh - dyH)), Vector2.new(th, math.max(dyH, 1)), barColor, true
-								else
-									local bw = math.clamp(w, minBarFar, maxBarFar)
-									local by = (barPosSetting == "Top") and (pos.Y - h / 2 - espSpacing - 12) or (pos.Y + h / 2 + 16)
-									local bx = pos.X - bw / 2
-									esp.barOutline.Position, esp.barOutline.Size, esp.barOutline.Visible =
-										Vector2.new(bx - 1, by - 1), Vector2.new(bw + 2, th + 2), true
-									esp.bar.Position, esp.bar.Size, esp.bar.Color, esp.bar.Visible =
-										Vector2.new(bx, by), Vector2.new(math.max(bw * ratio, 1), th), barColor, true
+								if not esp.toolImage.Visible then
+									esp.toolText.Text = formatShortToolName(rawToolName)
+									esp.toolText.Position = Vector2.new(centerX, curBotY)
+									esp.toolText.Color = espColors.Tool
+									esp.toolText.Visible = true
+									curBotY = curBotY + lineStep
 								end
 							else
-								esp.barOutline.Visible, esp.bar.Visible = false, false
+								esp.toolText.Text = formatShortToolName(rawToolName)
+								esp.toolText.Position = Vector2.new(centerX, curBotY)
+								esp.toolText.Color = espColors.Tool
+								esp.toolText.Visible = true
+								curBotY = curBotY + lineStep
 							end
+						end
+
+						esp.distText.Visible = espDist
+						if espDist then
+							esp.distText.Text = formatMetricValue(currentDist, "m")
+							esp.distText.Position = Vector2.new(centerX, curBotY)
+							esp.distText.Color = espColors.Distance
 						end
 					else
 						safeHide(esp)
@@ -1221,9 +1149,33 @@ local success, err = pcall(function()
 					safeHide(esp)
 				end
 			end)
-			if not successLoop then
-				safeHide(esp)
-			end
+			if not successLoop then safeHide(esp) end
+		end
+	end)
+
+	task.spawn(function()
+		while task.wait(0.5) do
+			pcall(function()
+				local teamName = lp.Team and lp.Team.Name or "No Team"
+				infoPlayerLabel:SetText(string.format(
+					"Username: %s\nDisplayName: %s\nUserId: %d\nAccount Age: %d days\nTeam: %s",
+					lp.Name, lp.DisplayName, lp.UserId, lp.AccountAge, teamName
+				))
+				infoStatusLabel:SetText(string.format(
+					"Aimbot: %s | Body HB: %s | Head HB: %s\nESP Box: %s | Skeleton: %s | Tool Mode: %s\nOrbit: %s (%s) | Spin: %s\nY-Lock: %s | Anti-AFK: %s",
+					aimbotEnabled and "ON" or "OFF",
+					bodyHitboxEnabled and "ON" or "OFF",
+					headHitboxEnabled and "ON" or "OFF",
+					espBox and "ON" or "OFF",
+					espSkel and "ON" or "OFF",
+					toolDisplayMode,
+					OrbitEnabled and "ON" or "OFF",
+					OrbitMode,
+					frameSpinMode,
+					yLockEnabled and "ON" or "OFF",
+					antiAfk and "ON" or "OFF"
+				))
+			end)
 		end
 	end)
 
@@ -1231,89 +1183,45 @@ local success, err = pcall(function()
 		while task.wait(0.2) do
 			if applyCustomPhysics and lp.Character and lp.Character:FindFirstChildOfClass("Humanoid") then
 				local hum = lp.Character:FindFirstChildOfClass("Humanoid")
-				if wsInputVal ~= defaultPhysics.WalkSpeed and hum.WalkSpeed ~= wsInputVal then
-					hum.WalkSpeed = wsInputVal
-				end
-				if jpInputVal ~= defaultPhysics.JumpPower and hum.JumpPower ~= jpInputVal then
-					hum.JumpPower = jpInputVal
-				end
+				if wsInputVal ~= defaultPhysics.WalkSpeed and hum.WalkSpeed ~= wsInputVal then hum.WalkSpeed = wsInputVal end
+				if jpInputVal ~= defaultPhysics.JumpPower and hum.JumpPower ~= jpInputVal then hum.JumpPower = jpInputVal end
 			end
 		end
 	end)
 
-	ProximityPromptService.PromptButtonHoldBegan:Connect(function(p)
-		if instant then
-			fireproximityprompt(p)
-		end
-	end)
-	UIS.JumpRequest:Connect(function()
-		if infJump and lp.Character then
-			local hum = lp.Character:FindFirstChildOfClass("Humanoid")
-			if hum then
-				hum:ChangeState(3)
-			end
-		end
-	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(p) if instant then fireproximityprompt(p) end end)
+	UIS.JumpRequest:Connect(function() if infJump and lp.Character then local hum = lp.Character:FindFirstChildOfClass("Humanoid") if hum then hum:ChangeState(3) end end end)
 	steppedConn = RunService.Stepped:Connect(function()
 		if noclip and lp.Character then
-			for _, v in pairs(lp.Character:GetDescendants()) do
-				if v:IsA("BasePart") then
-					v.CanCollide = false
-				end
-			end
+			for _, v in pairs(lp.Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
 		end
 	end)
 	steppedConn2 = RunService.RenderStepped:Connect(function()
 		if tpWalk and lp.Character and lp.Character:FindFirstChildOfClass("Humanoid") then
 			local hum = lp.Character:FindFirstChildOfClass("Humanoid")
-			if hum.MoveDirection.Magnitude > 0 then
-				lp.Character:TranslateBy(hum.MoveDirection * tpSpeed)
-			end
+			if hum.MoveDirection.Magnitude > 0 then lp.Character:TranslateBy(hum.MoveDirection * tpSpeed) end
 		end
 	end)
 
 	Library:OnUnload(function()
-		if renderConn then
-			renderConn:Disconnect()
-		end
-		if steppedConn then
-			steppedConn:Disconnect()
-		end
-		if steppedConn2 then
-			steppedConn2:Disconnect()
-		end
-		if fovCircle then
-			pcall(function() fovCircle:Remove() end)
-		end
-		hidePresetCrosshair()
-		for _, l in ipairs(presetLines) do
-			pcall(function() l:Remove() end)
-		end
-		pcall(function() presetCircle:Remove() end)
-		if crossGui then
-			pcall(function() crossGui:Destroy() end)
-		end
-		for plr in pairs(espCache) do
-			removeESP(plr)
-		end
-		if floatPart then
-			pcall(function() floatPart:Destroy() end)
-		end
+		if renderConn then renderConn:Disconnect() end
+		if steppedConn then steppedConn:Disconnect() end
+		if steppedConn2 then steppedConn2:Disconnect() end
+		if fovCircle then pcall(function() fovCircle:Remove() end) end
+		restoreAllHitboxes()
+		for plr in pairs(espCache) do removeESP(plr) end
+		if floatPart then pcall(function() floatPart:Destroy() end) end
+		if yLockPart then pcall(function() yLockPart:Destroy() end) end
 	end)
 
-	pcall(function()
-		ThemeManager:SetLibrary(Library)
-		SaveManager:SetLibrary(Library)
-		SaveManager:IgnoreThemeSettings()
-		SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
-		ThemeManager:SetFolder("XntHub_Obsidian")
-		SaveManager:SetFolder("XntHub_Obsidian/specific-game")
-		SaveManager:BuildConfigSection(Tabs["UI Settings"])
-		ThemeManager:ApplyToTab(Tabs["UI Settings"])
-		SaveManager:LoadAutoloadConfig()
-	end)
+	ThemeManager:SetLibrary(Library)
+	SaveManager:SetLibrary(Library)
+	SaveManager:IgnoreThemeSettings()
+	SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+	ThemeManager:SetFolder("XntHub_Obsidian")
+	SaveManager:SetFolder("XntHub_Obsidian/specific-game")
+	SaveManager:BuildConfigSection(Tabs["UI Settings"])
+	ThemeManager:ApplyToTab(Tabs["UI Settings"])
+	SaveManager:LoadAutoloadConfig()
 end)
-
-if not success then
-	warn(err)
-end
+if not success then warn(err) end
