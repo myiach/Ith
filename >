@@ -18,20 +18,6 @@ local success, err = pcall(function()
 		ShowCustomCursor = true,
 	})
 
-	local Tabs = {
-		Info = Window:AddTab("Info", "info"),
-		Main = Window:AddTab("Main", "sword"),
-		ESP = Window:AddTab("ESP", "eye"),
-		Misc = Window:AddTab("Misc", "layers"),
-		["UI Settings"] = Window:AddTab("UI Settings", "settings"),
-	}
-
-	local PlayerInfoBox = Tabs.Info:AddLeftGroupbox("Player")
-	local CreditsBox = Tabs.Info:AddLeftGroupbox("Credits")
-	local GameBox = Tabs.Info:AddLeftGroupbox("Game")
-	local VersionBox = Tabs.Info:AddRightGroupbox("Version")
-	local GamesSupportedBox = Tabs.Info:AddRightGroupbox("Games Supported")
-
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
 	local UIS = game:GetService("UserInputService")
@@ -40,6 +26,86 @@ local success, err = pcall(function()
 	local Teams = game:GetService("Teams")
 	local lp = Players.LocalPlayer
 	local camera = workspace.CurrentCamera
+
+	local uiCornerRatio = 0.02
+	local uiScalePct = 100
+	local managedCorners = {}
+	local managedScales = {}
+
+	local function applyUiCornerToTarget(obj)
+		if not obj or not obj:IsA("GuiObject") then
+			return
+		end
+		if obj.AbsoluteSize.X < 60 or obj.AbsoluteSize.Y < 40 then
+			return
+		end
+		local corner = obj:FindFirstChildOfClass("UICorner")
+		if not corner then
+			corner = Instance.new("UICorner")
+			corner.Parent = obj
+		end
+		corner.CornerRadius = UDim.new(uiCornerRatio, 0)
+		managedCorners[corner] = true
+	end
+
+	local function refreshLibraryCorners()
+		for corner in pairs(managedCorners) do
+			if corner and corner.Parent then
+				corner.CornerRadius = UDim.new(uiCornerRatio, 0)
+			else
+				managedCorners[corner] = nil
+			end
+		end
+		local targetRoot = gethui()
+		for _, desc in ipairs(targetRoot:GetDescendants()) do
+			if desc:IsA("Frame") or desc:IsA("ScrollingFrame") then
+				local nameLower = desc.Name:lower()
+				if nameLower:find("main") or nameLower:find("window") or nameLower:find("container") or nameLower:find("group") or nameLower:find("tab") then
+					applyUiCornerToTarget(desc)
+				end
+			end
+		end
+	end
+
+	local function refreshLibraryScale()
+		local scaleVal = math.clamp(tonumber(uiScalePct) or 100, 25, 125) / 100
+		for sc in pairs(managedScales) do
+			if sc and sc.Parent then
+				sc.Scale = scaleVal
+			else
+				managedScales[sc] = nil
+			end
+		end
+		local targetRoot = gethui()
+		for _, gui in ipairs(targetRoot:GetChildren()) do
+			if gui:IsA("ScreenGui") and gui.Name ~= "XntCrosshairGui" then
+				for _, child in ipairs(gui:GetChildren()) do
+					if child:IsA("GuiObject") and child.AbsoluteSize.X > 150 then
+						local sc = child:FindFirstChildOfClass("UIScale")
+						if not sc then
+							sc = Instance.new("UIScale")
+							sc.Parent = child
+						end
+						sc.Scale = scaleVal
+						managedScales[sc] = true
+					end
+				end
+			end
+		end
+	end
+
+	task.delay(0.3, function()
+		pcall(refreshLibraryCorners)
+		pcall(refreshLibraryScale)
+	end)
+
+	local Tabs = {
+		Info = Window:AddTab("Info", "info"),
+		Main = Window:AddTab("Main", "sword"),
+		ESP = Window:AddTab("ESP", "eye"),
+		Misc = Window:AddTab("Misc", "layers"),
+		["UI Settings"] = Window:AddTab("UI Settings", "settings"),
+	}
 
 	local startClock = os.clock()
 	local function formatElapsed(sec)
@@ -50,7 +116,13 @@ local success, err = pcall(function()
 		return string.format("%02d:%02d:%02d", h, m, s)
 	end
 
-	local welcomeLabel = PlayerInfoBox:AddLabel("Welcome To Lumin, @" .. lp.Name .. "!", true)
+	local PlayerInfoBox = Tabs.Info:AddLeftGroupbox("Player")
+	local CreditsBox = Tabs.Info:AddLeftGroupbox("Credits")
+	local GameBox = Tabs.Info:AddLeftGroupbox("Game")
+	local VersionBox = Tabs.Info:AddRightGroupbox("Version")
+	local GamesSupportedBox = Tabs.Info:AddRightGroupbox("Games Supported")
+
+	PlayerInfoBox:AddLabel("Welcome To Lumin, @" .. lp.Name .. "!", true)
 	PlayerInfoBox:AddLabel("Method: Lifetime Key", true)
 	PlayerInfoBox:AddLabel("Execution Amount: 0", true)
 	PlayerInfoBox:AddLabel("Remaining Time: Lifetime / Infinite", true)
@@ -68,95 +140,6 @@ local success, err = pcall(function()
 	GamesSupportedBox:AddLabel("Universal Roblox Games", true)
 	GamesSupportedBox:AddLabel("Custom Scripts Hub", true)
 
-	local infoAvatarGui = Instance.new("ScreenGui")
-	infoAvatarGui.Name, infoAvatarGui.ResetOnSpawn, infoAvatarGui.Parent = "XntInfoAvatarGui", false, gethui()
-
-	local infoAvatarFrame = Instance.new("Frame")
-	infoAvatarFrame.Name = "InfoAvatarCard"
-	infoAvatarFrame.Size = UDim2.fromOffset(96, 96)
-	infoAvatarFrame.Position = UDim2.new(0.5, 0, 0.15, 0)
-	infoAvatarFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	infoAvatarFrame.BackgroundColor3 = Color3.fromRGB(28, 25, 36)
-	infoAvatarFrame.BorderSizePixel = 0
-	infoAvatarFrame.Visible = false
-	infoAvatarFrame.Parent = infoAvatarGui
-
-	local infoAvatarCorner = Instance.new("UICorner")
-	infoAvatarCorner.CornerRadius = UDim.new(0.2, 0)
-	infoAvatarCorner.Parent = infoAvatarFrame
-
-	local infoAvatarStroke = Instance.new("UIStroke")
-	infoAvatarStroke.Thickness = 2
-	infoAvatarStroke.Color = Color3.fromRGB(168, 85, 247)
-	infoAvatarStroke.Parent = infoAvatarFrame
-
-	local infoAvatarScale = Instance.new("UIScale")
-	infoAvatarScale.Scale = 1
-	infoAvatarScale.Parent = infoAvatarFrame
-
-	local infoAvatarImg = Instance.new("ImageLabel")
-	infoAvatarImg.Size = UDim2.fromScale(1, 1)
-	infoAvatarImg.BackgroundTransparency = 1
-	infoAvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(lp.UserId) .. "&width=150&height=150"
-	infoAvatarImg.Parent = infoAvatarFrame
-
-	local infoAvatarImgCorner = Instance.new("UICorner")
-	infoAvatarImgCorner.CornerRadius = UDim.new(0.2, 0)
-	infoAvatarImgCorner.Parent = infoAvatarImg
-
-	local avatarSizePct = 100
-	local function applyAvatarSizePct(pct)
-		local clamped = math.clamp(tonumber(pct) or 100, 25, 125)
-		avatarSizePct = clamped
-		infoAvatarScale.Scale = clamped / 100
-	end
-
-	local function applyAvatarCornerRatio(ratio)
-		local r = math.clamp(tonumber(ratio) or 0.2, 0, 0.5)
-		infoAvatarCorner.CornerRadius = UDim.new(r, 0)
-		infoAvatarImgCorner.CornerRadius = UDim.new(r, 0)
-	end
-
-	GamesSupportedBox:AddToggle("ShowInfoAvatarCard", {
-		Text = "Show Avatar Card",
-		Default = false,
-		Callback = function(v)
-			infoAvatarFrame.Visible = v
-		end,
-	})
-	GamesSupportedBox:AddSlider("AvatarCornerRatio", {
-		Text = "Corner Ratio",
-		Default = 20,
-		Min = 0,
-		Max = 50,
-		Rounding = 0,
-		Callback = function(v)
-			applyAvatarCornerRatio(v / 100)
-		end,
-	})
-	GamesSupportedBox:AddDropdown("AvatarSizePreset", {
-		Values = { "25", "50", "75", "100", "125" },
-		Default = 4,
-		Multi = false,
-		Text = "Size %",
-		Callback = function(v)
-			applyAvatarSizePct(tonumber(v))
-		end,
-	})
-	GamesSupportedBox:AddInput("CustomAvatarSizePct", {
-		Default = "100",
-		Finished = false,
-		ClearTextOnFocus = false,
-		Text = "Custom Size % (25-125)",
-		Placeholder = "25 - 125",
-		Callback = function(v)
-			local num = tonumber(v:match("%d+"))
-			if num then
-				applyAvatarSizePct(math.clamp(num, 25, 125))
-			end
-		end,
-	})
-
 	local HitboxGroup = Tabs.Main:AddLeftGroupbox("HitBox Expander")
 	local PlayerGroup = Tabs.Main:AddLeftGroupbox("Local Player")
 	local AimGroup = Tabs.Main:AddRightGroupbox("Aimbot & Crosshair")
@@ -172,18 +155,52 @@ local success, err = pcall(function()
 
 	local EspFarGroup = Tabs.ESP:AddRightGroupbox("ESP Far Size & Style")
 
-	local MiscLeftTabbox = Tabs.Misc:AddLeftTabbox()
-	local HubGroup = MiscLeftTabbox:AddTab("Scripts Hub")
-	local TeleportGroup = MiscLeftTabbox:AddTab("Teleport Position")
-	local OrbitGroup = MiscLeftTabbox:AddTab("Orbit Configuration")
-	local CopyAvatarTab = MiscLeftTabbox:AddTab("Copy Avatar")
+	local HubGroup = Tabs.Misc:AddLeftGroupbox("Scripts Hub")
+	local TeleportGroup = Tabs.Misc:AddLeftGroupbox("Teleport Position")
+	local OrbitGroup = Tabs.Misc:AddLeftGroupbox("Orbit Configuration")
 
-	local MiscRightTabbox = Tabs.Misc:AddRightTabbox()
-	local ToolGroup = MiscRightTabbox:AddTab("Tool")
-	local FloatGroup = MiscRightTabbox:AddTab("Float")
-	local FixLagGroup = MiscRightTabbox:AddTab("Fix Lag / Performance")
+	local ToolGroup = Tabs.Misc:AddRightGroupbox("Tool")
+	local FloatGroup = Tabs.Misc:AddRightGroupbox("Float")
+	local FixLagGroup = Tabs.Misc:AddRightGroupbox("Fix Lag / Performance")
 
 	local SysGroup = Tabs["UI Settings"]:AddLeftGroupbox("System Controls")
+	local UiStyleGroup = Tabs["UI Settings"]:AddRightGroupbox("UI Corner & Size")
+
+	UiStyleGroup:AddSlider("LibraryCornerRatio", {
+		Text = "Corner Ratio (%)",
+		Default = 2,
+		Min = 0,
+		Max = 25,
+		Rounding = 0,
+		Callback = function(v)
+			uiCornerRatio = math.clamp(v / 100, 0, 0.25)
+			pcall(refreshLibraryCorners)
+		end,
+	})
+	UiStyleGroup:AddDropdown("LibrarySizePreset", {
+		Values = { "25", "50", "75", "100", "125" },
+		Default = 4,
+		Multi = false,
+		Text = "Size %",
+		Callback = function(v)
+			uiScalePct = math.clamp(tonumber(v) or 100, 25, 125)
+			pcall(refreshLibraryScale)
+		end,
+	})
+	UiStyleGroup:AddInput("CustomLibrarySizePct", {
+		Default = "100",
+		Finished = false,
+		ClearTextOnFocus = false,
+		Text = "Custom Size % (25-125)",
+		Placeholder = "25 - 125",
+		Callback = function(v)
+			local num = tonumber(v:match("%d+"))
+			if num then
+				uiScalePct = math.clamp(num, 25, 125)
+				pcall(refreshLibraryScale)
+			end
+		end,
+	})
 
 	local stored_teams = { "None" }
 	for _, team in pairs(Teams:GetTeams()) do
@@ -256,9 +273,6 @@ local success, err = pcall(function()
 		false, "", "Normal", 5, 2, 0
 	local savedTeleportCFrame, wsInputVal, jpInputVal, gravInputVal, applyCustomPhysics =
 		nil, 16, 50, 196.2, false
-
-	local targetAvatarIdInput = ""
-	local currentCopiedAvatarId = tostring(lp.UserId)
 
 	lp.CharacterAdded:Connect(function(char)
 		local hum = char:WaitForChild("Humanoid", 5)
@@ -618,83 +632,6 @@ local success, err = pcall(function()
 	OrbitGroup:AddDropdown("OrbitMode", { Values = { "Normal", "Trên đầu", "Dưới chân", "Sau lưng" }, Default = 1, Multi = false, Text = "Chế độ Orbit", Callback = function(value) OrbitMode = value end })
 	OrbitGroup:AddSlider("OrbitDistance", { Text = "Khoảng cách", Default = 5, Min = 2, Max = 50, Rounding = 0, Callback = function(value) OrbitDistance = value end })
 	OrbitGroup:AddSlider("OrbitSpeed", { Text = "Tốc độ quay", Default = 2, Min = 1, Max = 36, Rounding = 0, Callback = function(value) OrbitSpeed = value end })
-
-	local copiedIdLabel = CopyAvatarTab:AddLabel("ID: " .. tostring(lp.UserId), true)
-
-	local function copyAvatarByUserId(userIdNum)
-		local uid = tonumber(userIdNum)
-		if not uid or uid <= 0 then
-			Library:Notify({ Title = "X-nT", Description = "ID avatar không hợp lệ!", Time = 3 })
-			return
-		end
-		currentCopiedAvatarId = tostring(uid)
-		copiedIdLabel:SetText("ID: " .. currentCopiedAvatarId)
-		infoAvatarImg.Image = "rbxthumb://type=AvatarHeadShot&id=" .. currentCopiedAvatarId .. "&width=150&height=150"
-
-		task.spawn(function()
-			local char = lp.Character or lp.CharacterAdded:Wait()
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if not hum then
-				return
-			end
-			local okDesc, desc = pcall(function()
-				return Players:GetHumanoidDescriptionFromUserIdAsync(uid)
-			end)
-			if not okDesc or not desc then
-				okDesc, desc = pcall(function()
-					return Players:GetHumanoidDescriptionFromUserId(uid)
-				end)
-			end
-			if okDesc and desc then
-				local okApply = pcall(function()
-					hum:ApplyDescriptionAsync(desc)
-				end)
-				if not okApply then
-					pcall(function()
-						hum:ApplyDescription(desc)
-					end)
-				end
-				Library:Notify({ Title = "X-nT", Description = "Đã áp dụng ID: " .. currentCopiedAvatarId, Time = 3 })
-			else
-				Library:Notify({ Title = "X-nT", Description = "Không lấy được dữ liệu ID: " .. currentCopiedAvatarId, Time = 3 })
-			end
-		end)
-	end
-
-	CopyAvatarTab:AddInput("CopyAvatarIdInput", {
-		Default = "",
-		Finished = false,
-		ClearTextOnFocus = false,
-		Text = "ID Avatar",
-		Placeholder = "Nhập ID người chơi...",
-		Callback = function(value)
-			targetAvatarIdInput = value:gsub("%D", "")
-		end,
-	})
-	CopyAvatarTab:AddButton({
-		Text = "Copy Avatar",
-		Func = function()
-			copyAvatarByUserId(targetAvatarIdInput)
-		end,
-	})
-	CopyAvatarTab:AddButton({
-		Text = "Random Avatar",
-		Func = function()
-			local pool = {}
-			for _, p in ipairs(Players:GetPlayers()) do
-				if p ~= lp then
-					table.insert(pool, p.UserId)
-				end
-			end
-			local randomId
-			if #pool > 0 and math.random() < 0.35 then
-				randomId = pool[math.random(1, #pool)]
-			else
-				randomId = math.random(100000, 3500000000)
-			end
-			copyAvatarByUserId(randomId)
-		end,
-	})
 
 	FixLagGroup:AddButton({
 		Text = "Delete VFX",
@@ -1455,8 +1392,11 @@ local success, err = pcall(function()
 		if crossGui then
 			pcall(function() crossGui:Destroy() end)
 		end
-		if infoAvatarGui then
-			pcall(function() infoAvatarGui:Destroy() end)
+		for corner in pairs(managedCorners) do
+			pcall(function() corner:Destroy() end)
+		end
+		for sc in pairs(managedScales) do
+			pcall(function() sc:Destroy() end)
 		end
 		for plr in pairs(espCache) do
 			removeESP(plr)
