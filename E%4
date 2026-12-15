@@ -308,34 +308,34 @@ local success, err = xpcall(function()
 			"đã Refresh list:|",
 			"cố tình nhấn phải ko hả(⁠｀⁠Д⁠´⁠)",
 			"tin cắn chớt mài ko hả",
-			"HỨ ⁠(↼_⁠↼)",
+			"HỨ (｀⁠⌒⁠´)",
 		} },
 		resetPhys = { icon = "check", dur = 3.5, msgs = {
-			"Đã reset WS, JP và Gravity",
-			"WalkSpeed JumpPower Gravity đã về mặc định",
-			"Đặt lại thông số vật lý xong",
-			"Đã khôi phục WS JP GRAV gốc",
-			"Thông số di chuyển đã được reset",
-			"Trả WS / JP / Gravity về giá trị ban đầu",
-			"Hoàn tất reset toàn bộ Physics",
+			"Đã reset WS, JP và Gravity (≧⁠∇⁠≦⁠)",
+			"WalkSpeed,JumpPower,Gravity đã được reset về mặc định!!",
+			"đã Đặt lại Ws,Jp,Grav xong",
+			"Đã khôi phục WS JP GRAV gốc(⁠ರ_ರ⁠)",
+			"ko thấy Notification hả mà bấm Hoài vậyy(⁠>⁠▂⁠<⁠)",
+			"m thich nhây ko!? ^-^",
+            "giận m r doo-(",
 		} },
-		resetColors = { icon = "check", dur = 2.5, msgs = {
-			"Đã đặt lại toàn bộ màu ESP",
-			"Màu ESP đã về mặc định",
-			"Khôi phục màu gốc của ESP xong",
-			"Reset màu ESP thành công",
-			"Tất cả màu ESP vừa được đặt lại",
-			"Bảng màu ESP đã trở về ban đầu",
-			"Hoàn tất đặt lại màu ESP",
+		resetColors = { icon = "check", dur = 3.5, msgs = {
+			"Đã đặt lại toàn bộ màu ESP (╹⁠▽⁠╹⁠)",
+			"Màu ESP đã về mặc định!!",
+			"Khôi phục màu gốc của ESP xong ^⁠_⁠^",
+			"đã Reset màu ESP(≖_≖ )",
+			"nhìn Notification và dừng bấm đi!",
+			"này th lỗ tai cây dừng đc ko hhả",
+			" (≖_≖ ) •••",
 		} },
-		saveSingle = { icon = "check", dur = 3, msgs = {
-			"Đã lưu vị trí đơn",
-			"Vị trí đơn đã được lưu",
-			"Lưu vị trí đơn thành công",
-			"Đã ghi nhớ vị trí hiện tại",
-			"Vị trí đơn vừa được cập nhật",
-			"Đã chốt vị trí đơn mới",
-			"Hoàn tất lưu vị trí đơn",
+		saveSingle = { icon = "check", dur = 3.5, msgs = {
+			"Đã save location(>-<)",
+			"Vị trí đã được lưu (–⤙– )",
+			"Lưu vị trí thành công",
+			"Đã ghi nhớ location hiện tại（ꐦ𝅒_𝅒)",
+			"m định bấm đến bh!?",
+			"dừnggg bấm đii",
+			"doi (•̀ᴖ•́)",
 		} },
 		noChar = { icon = "x", dur = 3, msgs = {
 			"Không tìm thấy nhân vật!",
@@ -432,11 +432,11 @@ local success, err = xpcall(function()
 	-- Kiểm tra lúc tải: phải đủ 7 câu và không câu nào trùng nhau
 	for key, def in pairs(NOTIFS) do
 		if #def.msgs ~= NOTIF_STAGES then
-			warn("[X-nT] Thông báo '" .. key .. "' có " .. #def.msgs .. " giai đoạn (cần " .. NOTIF_STAGES .. ")")
+			warn("Myiach Thông báo '" .. key .. "' có " .. #def.msgs .. " giai đoạn (cần " .. NOTIF_STAGES .. ")")
 		end
 		local seen = {}
 		for _, m in ipairs(def.msgs) do
-			if seen[m] then warn("[X-nT] Thông báo '" .. key .. "' bị trùng câu: " .. m) end
+			if seen[m] then warn("Myisc Thông báo '" .. key .. "' rr: " .. m) end
 			seen[m] = true
 		end
 	end
